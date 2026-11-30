@@ -4,6 +4,7 @@ import { api, ApiError, type OrderOut } from "./api";
 import { useAuth } from "./Auth";
 import { errorMessage, useLang } from "./i18n";
 import { money } from "./format";
+import { useLoyalty } from "./loyalty";
 import type { CartItem, View } from "./types";
 
 type Props = { cart: CartItem[]; go: (v: View) => void; done: () => void };
@@ -11,6 +12,7 @@ type Props = { cart: CartItem[]; go: (v: View) => void; done: () => void };
 export default function Checkout({ cart, go, done }: Props) {
   const { t, flower } = useLang();
   const { user, token, logout, openAuth } = useAuth();
+  const { data: loyalty } = useLoyalty();
   const [payment, setPayment] = useState<"cash" | "card">("cash");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -27,7 +29,11 @@ export default function Checkout({ cart, go, done }: Props) {
     );
   }
 
-  const total = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+  const subtotal = cart.reduce((s, i) => s + i.price * i.quantity, 0);
+  // Daimi müştəri endirimi: yalnız daxil olmuş istifadəçiyə (backend eyni qaydada hesablayır)
+  const percent = user && loyalty ? loyalty.level.discount_percent : 0;
+  const discount = Math.round(subtotal * percent) / 100;
+  const total = Math.round((subtotal - discount) * 100) / 100;
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -82,6 +88,15 @@ export default function Checkout({ cart, go, done }: Props) {
           {cart.map((i) => (
             <p key={i.id}><span>{i.quantity}× {flower(i)}</span><b>{money(i.quantity * i.price)} AZN</b></p>
           ))}
+          {discount > 0 && loyalty && (
+            <>
+              <p><span>{t("checkout.subtotal")}</span><b>{money(subtotal)} AZN</b></p>
+              <p>
+                <span>{t("checkout.discount", { ad: `${loyalty.level.name} ${percent}%` })}</span>
+                <b>−{money(discount)} AZN</b>
+              </p>
+            </>
+          )}
           <strong>{t("checkout.total")} <span>{money(total)} AZN</span></strong>
 
           <fieldset>

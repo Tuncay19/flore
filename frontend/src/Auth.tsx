@@ -11,6 +11,7 @@ type AuthState = {
   user: User | null;
   token: string | null;
   setSession: (t: TokenOut) => void;
+  updateUser: (u: User) => void;
   logout: () => void;
   openAuth: (reason?: string) => void;
 };
@@ -69,12 +70,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(t.user);
   }, []);
 
+  const updateUser = useCallback((u: User) => setUser(u), []);
+
   const openAuth = useCallback((reason = "") => setModal({ open: true, reason }), []);
   const closeAuth = useCallback(() => setModal({ open: false, reason: "" }), []);
 
   const value = useMemo<AuthState>(
-    () => ({ user, token, setSession, logout, openAuth }),
-    [user, token, setSession, logout, openAuth],
+    () => ({ user, token, setSession, updateUser, logout, openAuth }),
+    [user, token, setSession, updateUser, logout, openAuth],
   );
 
   return (

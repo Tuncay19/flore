@@ -1,5 +1,6 @@
 import { ArrowRight } from "lucide-react";
-import { flowers, type Flower } from "./data";
+import type { Flower } from "./data";
+import { useCatalog } from "./catalog";
 import type { CartItem, View } from "./types";
 import { useAuth } from "./Auth";
 import { useFavorites } from "./favorites";
@@ -16,6 +17,7 @@ export default function FavoritesPage({ cart, change, go }: Props) {
   const { t } = useLang();
   const { token, openAuth } = useAuth();
   const { ids, loading } = useFavorites();
+  const { flowers } = useCatalog();
 
   if (!token) {
     return (

@@ -10,6 +10,12 @@ import { money } from "./format";
 import Shop from "./Shop";
 import Checkout from "./Checkout";
 import FavoritesPage from "./FavoritesPage";
+import { useCart } from "./useCart";
+import AdminDashboard from "./pages/AdminDashboard";
+import CompanyDashboard from "./pages/CompanyDashboard";
+import UserDashboard from "./pages/UserDashboard";
+import CompanyRegister from "./pages/CompanyRegister";
+import "./dashboards.css";
 
 const VIEWS: View[] = ["home", "shop", "favorites", "about", "contact", "checkout"];
 
@@ -24,7 +30,10 @@ export default function App() {
   const startView: View = (VIEWS as string[]).includes(requested ?? "") ? (requested as View) : "home";
 
   const [view, setView] = useState<View>(startView);
-  const [cart, setCart] = useState<CartItem[]>([]);
+  // Səbət: qonaq üçün brauzerdə, daxil olmuş istifadəçi üçün serverdə də saxlanılır
+  const { cart, change, clear } = useCart();
+  const [showAccount, setShowAccount] = useState(false);
+  const [showCompanyRegister, setShowCompanyRegister] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
 
@@ -37,20 +46,24 @@ export default function App() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  function change(f: Flower, d: number) {
-    setCart((a) => {
-      const has = a.find((x) => x.id === f.id);
-      if (!has && d > 0) return [...a, { ...f, quantity: 1 }];
-      return a.flatMap((x) =>
-        x.id !== f.id ? [x] : x.quantity + d > 0 ? [{ ...x, quantity: x.quantity + d }] : [],
-      );
-    });
-  }
-
   const orderDone = () => {
-    setCart([]);
+    clear();
     toast(t("checkout.success"));
   };
+
+  // Yeni bölmələr (öz səhifəsi var, əsas saytın görünüşünə toxunmur)
+  if (showCompanyRegister) {
+    return <div className="dash-scope"><CompanyRegister onBack={() => setShowCompanyRegister(false)} /></div>;
+  }
+  if (user?.is_admin || user?.role === "admin") {
+    return <div className="dash-scope"><AdminDashboard /></div>;
+  }
+  if (user?.role === "company") {
+    return <div className="dash-scope"><CompanyDashboard /></div>;
+  }
+  if (user && showAccount) {
+    return <div className="dash-scope"><UserDashboard onBack={() => setShowAccount(false)} /></div>;
+  }
 
   return (
     <main>
@@ -77,8 +90,17 @@ export default function App() {
           </div>
           {user ? (
             <span className="user-chip">
-              <UserIcon size={16} />
-              <span className="hide-sm">{user.full_name.split(" ")[0]}</span>
+              <span
+                style={{ display: "contents", cursor: "pointer" }}
+                role="button"
+                tabIndex={0}
+                title={t("auth.account")}
+                onClick={() => setShowAccount(true)}
+                onKeyDown={(e) => { if (e.key === "Enter") setShowAccount(true); }}
+              >
+                <UserIcon size={16} />
+                <span className="hide-sm">{user.full_name.split(" ")[0]}</span>
+              </span>
               <button onClick={logout}>{t("auth.logout")}</button>
             </span>
           ) : (
@@ -113,6 +135,7 @@ export default function App() {
         <span>Florè</span>
         <p>{t("footer.tagline")}</p>
         <a href="mailto:hello@flore.az">hello@flore.az</a>
+        <a href="#company" onClick={(e) => { e.preventDefault(); setShowCompanyRegister(true); }}>{t("footer.company")}</a>
       </footer>
     </main>
   );

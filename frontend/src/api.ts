@@ -6,10 +6,26 @@ export type User = {
   email: string;
   phone: string | null;
   is_admin: boolean;
+  role?: "user" | "admin" | "company";
+  address?: string | null;
+  birth_date?: string | null;
+  loyalty_level?: string;
 };
 export type TokenOut = { access_token: string; token_type: string; user: User };
 
-export type OrderOut = { id: number; total: number; status: string; created_at: string };
+export type OrderOut = {
+  id: number;
+  total: number;
+  status: string;
+  created_at: string;
+  // Daimi müştəri endirimi (backend hesablayır)
+  subtotal: number;
+  discount: number;
+  discount_percent: number;
+  loyalty_level: string | null;
+  payment_method?: string;
+  items?: { product_id: number | null; name: string; unit_price: number; quantity: number }[];
+};
 
 // status 0 = serverə qoşulmaq olmadı, 422 = məlumat formatı səhvdir
 export class ApiError extends Error {

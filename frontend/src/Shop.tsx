@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
-import { COLORS, flowers, MAX_PRICE, MIN_PRICE, type Color, type Flower } from "./data";
+import { COLORS, type Color, type Flower } from "./data";
+import { useCatalog } from "./catalog";
 import type { CartItem, View } from "./types";
 import { useLang } from "./i18n";
 import { useFavorites } from "./favorites";
@@ -25,11 +26,16 @@ type Props = {
 export default function Shop({ cart, change, go }: Props) {
   const { t, flower, locale } = useLang();
   const { ids } = useFavorites();
+  // Saytın gülləri + təsdiqlənmiş şirkətlərin məhsulları
+  const { flowers, minPrice: MIN_PRICE, maxPrice: MAX_PRICE } = useCatalog();
 
   // ---- Filtr vəziyyəti ----
   const [q, setQ] = useState("");
   const [colors, setColors] = useState<Color[]>([]);
-  const [maxPrice, setMaxPrice] = useState(MAX_PRICE);
+  // null = limit qoyulmayıb; yeni məhsul gələndə sürgünün maksimumu avtomatik uyğunlaşır
+  const [priceLimit, setPriceLimit] = useState<number | null>(null);
+  const maxPrice = priceLimit ?? MAX_PRICE;
+  const setMaxPrice = (v: number) => setPriceLimit(v >= MAX_PRICE ? null : v);
   const [sort, setSort] = useState<Sort>("default");
   const [onlyFav, setOnlyFav] = useState(false);
 
@@ -59,7 +65,7 @@ export default function Shop({ cart, change, go }: Props) {
     if (sort === "priceDesc") return [...list].sort((a, b) => b.price - a.price);
     if (sort === "name") return [...list].sort((a, b) => flower(a).localeCompare(flower(b), locale));
     return list;
-  }, [q, colors, maxPrice, sort, onlyFav, ids, locale, flower]);
+  }, [flowers, q, colors, maxPrice, sort, onlyFav, ids, locale, flower]);
 
   const quantity = (id: number) => cart.find((i) => i.id === id)?.quantity ?? 0;
   const total = cart.reduce((s, i) => s + i.price * i.quantity, 0);
