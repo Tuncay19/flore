@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
-from .. import models, schemas
+from .. import loyalty, models, schemas
 from ..database import get_db
-from ..deps import get_current_user, get_optional_user
+from ..deps import get_current_user
 
 router = APIRouter(prefix="/orders", tags=["orders"])
 
@@ -12,24 +12,37 @@ router = APIRouter(prefix="/orders", tags=["orders"])
 @router.post("", response_model=schemas.OrderOut, status_code=201)
 def create_order(
     data: schemas.OrderIn,
-    user: models.User | None = Depends(get_optional_user),
+    user: models.User = Depends(get_current_user),  # giriş məcburidir: qonaq sifariş verə bilməz
     db: Session = Depends(get_db),
 ):
-    """Sifariş yaradır. Qiymətlər həmişə bazadan götürülür (frontend-in göndərdiyi qiymətə güvənmirik).
-
-    Daxil olmuş istifadəçinin sifarişi hesabına bağlanır, qonaq sifarişi isə user_id olmadan saxlanılır.
-    """
-    quantities: dict[int, int] = {}
+    """Sifariş yaradır (yalnız daxil olmuş istifadəçi). Qiymətlər həmişə bazadan götürülür
+    (frontend-in göndərdiyi qiymətə güvənmirik). Sifariş istifadəçinin hesabına bağlanır."""
+    # Eyni gülün fərqli rəngləri ayrı sətirdir: açar = (gül, rəng)
+    lines: dict[tuple[int, str | None], int] = {}
     for item in data.items:
-        quantities[item.product_id] = quantities.get(item.product_id, 0) + item.quantity
+        key = (item.product_id, item.selected_color or None)
+        lines[key] = lines.get(key, 0) + item.quantity
 
-    products = db.scalars(
-        select(models.Product).where(models.Product.id.in_(list(quantities)))
-    ).all()
-    if len(products) != len(quantities):
+    product_ids = {pid for pid, _ in lines}
+    products = {
+        p.id: p
+        for p in db.scalars(select(models.Product).where(models.Product.id.in_(product_ids))).all()
+    }
+    if len(products) != len(product_ids):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Məhsul tapılmadı")
 
-    total = round(sum(p.price * quantities[p.id] for p in products), 2)
+    subtotal = round(sum(products[pid].price * qty for (pid, _), qty in lines.items()), 2)
+
+    # Daimi müştəri endirimi: yalnız daxil olmuş istifadəçiyə, sifariş andakı statusa görə.
+    percent = 0
+    level: str | None = None
+    if user is not None:
+        loyalty.sync_level(db, user, "sync")  # köhnə hesablarda status geridə qalıbsa düzəlt
+        tier = loyalty.get_tier(db, user.loyalty_level)
+        if tier is not None:
+            percent, level = tier.discount_percent, tier.code
+    discount = loyalty.calc_discount(subtotal, percent)
+    total = round(subtotal - discount, 2)
 
     order = models.Order(
         user_id=user.id if user is not None else None,
@@ -39,21 +52,33 @@ def create_order(
         receiver_name=data.receiver_name.strip(),
         receiver_phone=data.receiver_phone.strip(),
         payment_method=data.payment_method,
-        subtotal=total,
-        discount=0.0,
+        subtotal=subtotal,
+        discount=discount,
+        discount_percent=percent,
+        loyalty_level=level,
         total=total,
         points_earned=0,
     )
-    for product in products:
+    for (pid, color), qty in lines.items():
+        product = products[pid]
         order.items.append(
             models.OrderItem(
                 product_id=product.id,
                 name=product.name,
                 unit_price=product.price,
-                quantity=quantities[product.id],
+                quantity=qty,
+                selected_color=color,
             )
         )
     db.add(order)
+    db.flush()  # order.id lazımdır və total_spent bu sifarişi də saysın
+
+    # Yeni ümumi məbləğ hədd keçibsə status yüksəlir (növbəti sifarişdən etibarən keçərli olur)
+    if user is not None:
+        loyalty.sync_level(db, user, f"order:{order.id}")
+        # Sifariş tamamlandı: serverdəki səbət təmizlənir
+        db.execute(delete(models.CartItem).where(models.CartItem.user_id == user.id))
+
     db.commit()
     db.refresh(order)
     return schemas.OrderOut.model_validate(order)

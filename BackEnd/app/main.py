@@ -1,26 +1,46 @@
+import logging
 import os
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import models, schemas
+from . import loyalty, models, schemas
 from .database import Base, SessionLocal, engine, get_db
 from .deps import get_current_user
-from .routers import favorites, orders
+from .migrate import ensure_columns
+from .routers import admin, cart, catalog, companies, favorites, loyalty as loyalty_router, orders
 from .security import create_access_token, hash_password, verify_password
-from .seed import seed_products
+from .seed import seed_admin, seed_loyalty_tiers, seed_products
 
 # Yeni cədvəllər (favorites, orders ...) burada avtomatik yaranır.
 Base.metadata.create_all(bind=engine)
+ensure_columns(engine)  # köhnə bazaya yeni sütunlar (users.loyalty_level, orders.discount_percent ...)
 with SessionLocal() as _db:
     seed_products(_db)
+    seed_loyalty_tiers(_db)
+    seed_admin(_db)  # .env-də ADMIN_EMAIL/ADMIN_PASSWORD varsa
+    companies.purge_rejected(_db)  # köhnə "rədd edilib" qeydləri silinir
 
 app = FastAPI(title="Gül Mağazası API")
+
+# DİQQƏT: bu middleware CORS-dan ƏVVƏL əlavə olunmalıdır (CORS onu əhatə etməlidir).
+# Gözlənilməz xəta olanda cavab CORS başlıqları ilə qayıdır; yoxsa brauzer xətanı
+# "serverə qoşulmaq olmur" kimi göstərir və əsl səbəb gizlənir. Tam xəta terminalda yazılır.
+@app.middleware("http")
+async def catch_unhandled_errors(request, call_next):
+    try:
+        return await call_next(request)
+    except Exception:
+        logging.getLogger("uvicorn.error").exception("Xəta: %s %s", request.method, request.url.path)
+        return JSONResponse({"detail": "Serverdə xəta baş verdi. Backend terminalına baxın."}, status_code=500)
+
 
 # Frontend-in ünvanını bura əlavə et (React/Vite: 5173, CRA/Next: 3000)
 app.add_middleware(
@@ -38,9 +58,29 @@ app.add_middleware(
 
 app.include_router(favorites.router)
 app.include_router(orders.router)
+app.include_router(cart.router)
+app.include_router(companies.router)
+app.include_router(catalog.router)
+app.include_router(admin.router)
+app.include_router(loyalty_router.router)
+
+# Şirkət məhsullarının şəkilləri (yalnız bu qovluq açıqdır, şirkət sənədləri yox)
+companies.PRODUCT_IMG_DIR.mkdir(parents=True, exist_ok=True)
+app.mount(companies.PRODUCT_IMG_URL, StaticFiles(directory=companies.PRODUCT_IMG_DIR), name="product-images")
 
 
 # ---------------------------- AUTH ----------------------------
+
+def _ensure_can_login(db: Session, user: models.User) -> None:
+    """Şirkət hesabı yalnız admin təsdiqindən sonra daxil ola bilər (adi və Google girişində eyni)."""
+    if user.role != "company":
+        return
+    company = db.scalar(select(models.Company).where(models.Company.user_id == user.id))
+    if company is None or company.status == "pending":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Müraciətiniz hələ admin tərəfindən təsdiqlənməyib")
+    if company.status == "rejected":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Müraciətiniz rədd edilib")
+
 
 @app.post("/auth/register", response_model=schemas.TokenOut, status_code=201)
 def register(data: schemas.RegisterIn, db: Session = Depends(get_db)):
@@ -53,8 +93,11 @@ def register(data: schemas.RegisterIn, db: Session = Depends(get_db)):
         email=email,
         phone=data.phone,
         password_hash=hash_password(data.password),
+        loyalty_level=loyalty.DEFAULT_LEVEL,  # qeydiyyatdan sonra SILVER (2%)
     )
     db.add(user)
+    db.flush()
+    loyalty.record_registration(db, user)
     db.commit()
     db.refresh(user)
     return schemas.TokenOut(access_token=create_access_token(user.id), user=user)
@@ -67,6 +110,7 @@ def login(data: schemas.LoginIn, db: Session = Depends(get_db)):
     # Google hesabının parolu olmur (password_hash boşdur) - o da eyni xəta verir.
     if not user or not user.password_hash or not verify_password(data.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-poçt və ya parol yanlışdır")
+    _ensure_can_login(db, user)
     return schemas.TokenOut(access_token=create_access_token(user.id), user=user)
 
 
@@ -106,16 +150,41 @@ def google_login(data: schemas.GoogleLoginIn, db: Session = Depends(get_db)):
                 full_name=info.get("name") or email.split("@")[0],
                 email=email,
                 google_id=google_id,
+                loyalty_level=loyalty.DEFAULT_LEVEL,
             )
             db.add(user)
+            db.flush()
+            loyalty.record_registration(db, user)
         db.commit()
         db.refresh(user)
 
+    _ensure_can_login(db, user)
     return schemas.TokenOut(access_token=create_access_token(user.id), user=user)
 
 
 @app.get("/auth/me", response_model=schemas.UserOut)
 def me(current_user: models.User = Depends(get_current_user)):
+    return current_user
+
+
+@app.patch("/auth/me", response_model=schemas.UserOut)
+def update_me(
+    data: schemas.ProfileUpdate,
+    current_user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Şəxsi kabinet: yalnız göndərilən sahələr yenilənir. Boş sətir telefon/ünvanı silir."""
+    changes = data.model_dump(exclude_unset=True)
+    if "full_name" in changes and changes["full_name"] is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Ad boş ola bilməz")
+    for field, value in changes.items():
+        if isinstance(value, str):
+            value = value.strip()
+            if field != "full_name" and not value:
+                value = None  # boş sətir = sahəni sil
+        setattr(current_user, field, value)
+    db.commit()
+    db.refresh(current_user)
     return current_user
 
 
