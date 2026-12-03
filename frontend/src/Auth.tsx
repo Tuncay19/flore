@@ -1,9 +1,9 @@
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { ArrowUpRight, Check, X } from "lucide-react";
 import { api, type TokenOut, type User } from "./api";
-import GoogleLoginButton from "./GoogleLoginButton";
+import GoogleLoginButton, { googleLoginAvailable } from "./GoogleLoginButton";
 
-// Giriş vəziyyətini saxlayır: səhifə yenilənəndə də token ilə istifadəçini bərpa edir
+// Giriş vəziyyətini saxlayır: səhifə yenilənəndə də token ilə istifadəçini bərpa edir.
 export function useAuth() {
   const [user, setUser] = useState<User | null>(null);
 
@@ -15,9 +15,9 @@ export function useAuth() {
       .catch(() => localStorage.removeItem("token"));
   }, []);
 
-  const setSession = useCallback((t: TokenOut) => {
-    localStorage.setItem("token", t.access_token);
-    setUser(t.user);
+  const setSession = useCallback((session: TokenOut) => {
+    localStorage.setItem("token", session.access_token);
+    setUser(session.user);
   }, []);
 
   const logout = useCallback(() => {
@@ -28,66 +28,209 @@ export function useAuth() {
   return { user, setSession, logout };
 }
 
-type Props = { open: boolean; close: () => void; onSession: (t: TokenOut) => void };
+type Tab = "login" | "register";
+type FieldName = "full_name" | "email" | "phone" | "password" | "password_confirm";
+type FieldErrors = Partial<Record<FieldName, string>>;
+type Message = { tone: "error" | "success"; text: string } | null;
+type Props = { open: boolean; close: () => void; onSession: (session: TokenOut) => void };
+
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validate(tab: Tab, data: Record<string, string>): FieldErrors {
+  const errors: FieldErrors = {};
+  if (tab === "register" && data.full_name.trim().length < 2) errors.full_name = "Ad və soyad ən azı 2 simvol olmalıdır.";
+  if (!emailPattern.test(data.email.trim())) errors.email = "Düzgün e-poçt ünvanı yazın.";
+  if (data.password.length < 8) errors.password = "Parol ən azı 8 simvol olmalıdır.";
+  if (tab === "register" && data.password !== data.password_confirm) errors.password_confirm = "Parollar eyni olmalıdır.";
+  if (data.phone && !/^[0-9\s()-]{7,18}$/.test(data.phone.trim())) errors.phone = "Telefon nömrəsini düzgün formatda yazın.";
+  return errors;
+}
 
 export function AuthModal({ open, close, onSession }: Props) {
-  const [tab, setTab] = useState<"login" | "register">("login");
-  const [msg, setMsg] = useState("");
+  const [tab, setTab] = useState<Tab>("login");
+  const [message, setMessage] = useState<Message>(null);
+  const [errors, setErrors] = useState<FieldErrors>({});
   const [busy, setBusy] = useState(false);
+  const dialogRef = useRef<HTMLElement>(null);
+  const firstFieldRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(close);
+  const completionTimerRef = useRef<number | null>(null);
+  closeRef.current = close;
 
-  if (!open) return null;
+  const requestClose = useCallback(() => {
+    if (completionTimerRef.current) window.clearTimeout(completionTimerRef.current);
+    completionTimerRef.current = null;
+    setBusy(false);
+    setMessage(null);
+    setErrors({});
+    closeRef.current();
+  }, []);
 
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
+  useEffect(() => {
+    if (!open) return;
+    previousFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    document.body.classList.add("auth-open");
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        requestClose();
+        return;
+      }
+      if (event.key !== "Tab" || !dialogRef.current) return;
+      const focusable = Array.from(dialogRef.current.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )).filter((element) => !element.hidden);
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      document.body.classList.remove("auth-open");
+      previousFocusRef.current?.focus();
+    };
+  }, [open, requestClose]);
+
+  useEffect(() => {
+    if (!open) return;
+    const focusFrame = window.requestAnimationFrame(() => firstFieldRef.current?.focus());
+    return () => window.cancelAnimationFrame(focusFrame);
+  }, [open, tab]);
+
+  useEffect(() => () => {
+    if (completionTimerRef.current) window.clearTimeout(completionTimerRef.current);
+  }, []);
+
+  const clearFieldError = (field: FieldName) => {
+    setErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+    if (message?.tone === "error") setMessage(null);
+  };
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
+    data.email = data.email.trim();
+    data.full_name = data.full_name?.trim() || "";
+    data.phone = data.phone?.trim() || "";
+    const nextErrors = validate(tab, data);
+    if (Object.keys(nextErrors).length) {
+      setErrors(nextErrors);
+      setMessage({ tone: "error", text: "Zəhmət olmasa, qeyd olunan sahələri düzəldin." });
+      const firstInvalid = Object.keys(nextErrors)[0];
+      window.requestAnimationFrame(() => (form.elements.namedItem(firstInvalid) as HTMLElement | null)?.focus());
+      return;
+    }
+
+    if (tab === "login") {
+      delete data.full_name;
+      delete data.phone;
+      delete data.country_code;
+      delete data.birth_date;
+    }
+    delete data.password_confirm;
     if (!data.phone) delete data.phone;
+
     setBusy(true);
-    setMsg("");
+    setMessage(null);
     try {
-      const t = await api<TokenOut>(tab === "login" ? "/auth/login" : "/auth/register", {
+      const session = await api<TokenOut>(tab === "login" ? "/auth/login" : "/auth/register", {
         method: "POST",
         body: data,
       });
-      form.reset();
-      onSession(t);
-      close();
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Xəta baş verdi");
-    } finally {
+      setMessage({ tone: "success", text: tab === "login" ? "Xoş gördük. Hesabınıza daxil oldunuz." : "Hesabınız uğurla yaradıldı." });
+      completionTimerRef.current = window.setTimeout(() => {
+        onSession(session);
+        form.reset();
+        requestClose();
+      }, 650);
+    } catch (error) {
+      setMessage({ tone: "error", text: error instanceof Error ? error.message : "Hazırda əməliyyatı tamamlamaq olmur." });
       setBusy(false);
     }
   }
 
-  function switchTab(next: "login" | "register") {
+  function switchTab(next: Tab) {
     setTab(next);
-    setMsg("");
+    setMessage(null);
+    setErrors({});
   }
 
+  if (!open) return null;
+
+  const fieldState = (field: FieldName) => ({
+    "aria-invalid": Boolean(errors[field]),
+    "aria-describedby": errors[field] ? `${field}-error` : undefined,
+    onChange: () => clearFieldError(field),
+  });
+
   return (
-    <>
-      <div className="overlay open" onClick={close} />
-      <div className="auth-modal" role="dialog" aria-modal="true" aria-label="Giriş və qeydiyyat">
-        <button className="close" onClick={close} aria-label="Bağla"><X /></button>
-        <p className="auth-eyebrow">HESAB</p>
-        <div className="auth-tabs">
-          <button className={tab === "login" ? "active" : ""} onClick={() => switchTab("login")}>Giriş</button>
-          <button className={tab === "register" ? "active" : ""} onClick={() => switchTab("register")}>Qeydiyyat</button>
+    <div className="auth-layer">
+      <button className="auth-backdrop" type="button" onClick={requestClose} aria-label="Giriş pəncərəsini bağla" />
+      <section className="auth-modal" ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="auth-title">
+        <div className="auth-form-panel">
+          <button className="auth-close" type="button" onClick={requestClose} aria-label="Bağla"><X size={19} /></button>
+          <p className="auth-eyebrow">FLORÈ HESAB</p>
+          <h2 id="auth-title">{tab === "login" ? "Yenidən xoş gəldin." : "Hesabını yarat."}</h2>
+          <p className="auth-intro">{tab === "login" ? "Sevimlilərinə, sifarişlərinə və xüsusi günlərinə qayıt." : "Seçimlərini və xüsusi günlərini bir yerdə saxla."}</p>
+
+          <div className="auth-tabs" role="tablist" aria-label="Hesab əməliyyatları">
+            <button id="login-tab" type="button" role="tab" aria-selected={tab === "login"} aria-controls="auth-form" className={tab === "login" ? "active" : ""} onClick={() => switchTab("login")}>Giriş</button>
+            <button id="register-tab" type="button" role="tab" aria-selected={tab === "register"} aria-controls="auth-form" className={tab === "register" ? "active" : ""} onClick={() => switchTab("register")}>Qeydiyyat</button>
+          </div>
+
+          <form id="auth-form" key={tab} onSubmit={submit} noValidate aria-labelledby={tab === "login" ? "login-tab" : "register-tab"}>
+            {tab === "register" && <label>Ad, soyad
+              <input ref={firstFieldRef} name="full_name" autoComplete="name" {...fieldState("full_name")} />
+              {errors.full_name && <span id="full_name-error" className="auth-field-error">{errors.full_name}</span>}
+            </label>}
+            <label>E-poçt
+              <input ref={tab === "login" ? firstFieldRef : undefined} name="email" type="email" autoComplete="email" inputMode="email" {...fieldState("email")} />
+              {errors.email && <span id="email-error" className="auth-field-error">{errors.email}</span>}
+            </label>
+            {tab === "register" && <>
+              <div className="auth-two"><label>Doğum tarixi<input name="birth_date" type="date" autoComplete="bday" /><span className="auth-hint">İxtiyari</span></label><label>Ölkə kodu<select name="country_code" defaultValue="+994"><option value="+994">+994</option></select></label></div>
+              <label>Telefon
+                <input name="phone" type="tel" inputMode="tel" autoComplete="tel-national" placeholder="50 000 00 00" {...fieldState("phone")} />
+                {errors.phone ? <span id="phone-error" className="auth-field-error">{errors.phone}</span> : <span className="auth-hint">İxtiyari</span>}
+              </label>
+            </>}
+            <label>Parol
+              <input name="password" type="password" autoComplete={tab === "login" ? "current-password" : "new-password"} {...fieldState("password")} />
+              {errors.password ? <span id="password-error" className="auth-field-error">{errors.password}</span> : <span className="auth-hint">Ən azı 8 simvol</span>}
+            </label>
+            {tab === "register" && <label>Parolu təsdiqlə
+              <input name="password_confirm" type="password" autoComplete="new-password" {...fieldState("password_confirm")} />
+              {errors.password_confirm && <span id="password_confirm-error" className="auth-field-error">{errors.password_confirm}</span>}
+            </label>}
+            <button className="primary auth-submit" disabled={busy}>{busy ? (tab === "login" ? "Daxil olunur…" : "Hesab yaradılır…") : <>{tab === "login" ? "Daxil ol" : "Qeydiyyatdan keç"}<ArrowUpRight size={17} /></>}</button>
+          </form>
+
+          {message && <p className={`auth-message ${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>{message.tone === "success" && <Check size={16} />}{message.text}</p>}
+
+          {googleLoginAvailable ? <><div className="auth-or"><span>və ya</span></div><GoogleLoginButton onSuccess={(session) => { onSession(session); requestClose(); }} onError={(text) => setMessage({ tone: "error", text })} /></> : <p className="auth-google-note">Google ilə giriş hazırda əlçatan deyil.</p>}
         </div>
-
-        <form key={tab} onSubmit={submit}>
-          {tab === "register" && <label>Ad, soyad<input name="full_name" required minLength={2} /></label>}
-          <label>E-poçt<input name="email" type="email" required /></label>
-          {tab === "register" && <label>Telefon (ixtiyari)<input name="phone" type="tel" /></label>}
-          <label>Parol<input name="password" type="password" required minLength={tab === "register" ? 8 : 1} /></label>
-          <button className="primary" disabled={busy}>{tab === "login" ? "Daxil ol" : "Qeydiyyatdan keç"}</button>
-        </form>
-
-        {msg && <p className="auth-msg">{msg}</p>}
-
-        <div className="auth-or"><span>və ya</span></div>
-        <GoogleLoginButton onSuccess={(t) => { onSession(t); close(); }} onError={setMsg} />
-      </div>
-    </>
+        <aside className="auth-floral" aria-hidden="true">
+          <img src="/images/flowers/pion.jpeg" alt="" />
+          <div><span>Florè</span><b>Hər hədiyyənin<br />öz dili var.</b><em>BAKI · ÇİÇƏK ATELYELİESİ</em></div>
+        </aside>
+      </section>
+    </div>
   );
 }

@@ -1,10 +1,14 @@
-export const API: string = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000";
+// Lokal şəbəkədə (telefon daxil olmaqla) frontend eyni origin-dəki Vite proxy-dən istifadə edir.
+// Production-da VITE_API_URL ilə ayrıca API ünvanı verilə bilər.
+export const API: string = import.meta.env.VITE_API_URL || "/api";
 
 export type User = {
   id: number;
   full_name: string;
   email: string;
   phone: string | null;
+  country_code?: string | null;
+  birth_date?: string | null;
   is_admin: boolean;
 };
 export type TokenOut = { access_token: string; token_type: string; user: User };

@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -17,6 +18,8 @@ class User(Base):
     full_name: Mapped[str] = mapped_column(String(100))
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    country_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
+    birth_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
     # Yalnız Google ilə daxil olanların parolu olmur
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     google_id: Mapped[str | None] = mapped_column(
@@ -62,6 +65,13 @@ class Order(Base):
     receiver_name: Mapped[str] = mapped_column(String(100))
     receiver_phone: Mapped[str] = mapped_column(String(30))
     payment_method: Mapped[str] = mapped_column(String(10), default="cash")
+    # Sifariş sorğusunun çatdırılma məlumatları. Ödəniş və avtomatik çatdırılma
+    # bu qeydlə başladılmır; əməkdaş təsdiqi tələb olunur.
+    delivery_zone: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    delivery_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    delivery_slot: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    card_style: Mapped[str | None] = mapped_column(String(20), nullable=True)
     # Aşağıdakı 5 sütun əvvəlki versiyadan qalıb və istifadə olunmur; mövcud bazanı silməmək üçün saxlanılır
     wrapping: Mapped[str | None] = mapped_column(String(20), nullable=True)
     ribbon: Mapped[str | None] = mapped_column(String(20), nullable=True)
@@ -70,7 +80,14 @@ class Order(Base):
     discount: Mapped[float] = mapped_column(Float, default=0.0)
     total: Mapped[float] = mapped_column(Float)
     points_earned: Mapped[int] = mapped_column(default=0)
-    status: Mapped[str] = mapped_column(String(20), default="new")
+    subtotal_minor: Mapped[int] = mapped_column(Integer, default=0)
+    delivery_minor: Mapped[int] = mapped_column(Integer, default=0)
+    discount_minor: Mapped[int] = mapped_column(Integer, default=0)
+    total_minor: Mapped[int] = mapped_column(Integer, default=0)
+    loyalty_level: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    # AI Buket Studiyasındakı strukturlaşdırılmış planın identifikatoru.
+    bouquet_plan_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="request")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
     items: Mapped[list["OrderItem"]] = relationship(
@@ -89,3 +106,90 @@ class OrderItem(Base):
     quantity: Mapped[int] = mapped_column()
 
     order: Mapped["Order"] = relationship(back_populates="items")
+
+
+class BouquetPlan(Base):
+    """Selected flowers stay authoritative; an image is only an optional preview."""
+
+    __tablename__ = "bouquet_plans"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), index=True, nullable=True)
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), unique=True, nullable=True)
+    items_json: Mapped[str] = mapped_column(Text)
+    plan_json: Mapped[str] = mapped_column(Text)
+    style: Mapped[str] = mapped_column(String(30))
+    shape: Mapped[str] = mapped_column(String(30))
+    wrapping: Mapped[str] = mapped_column(String(40))
+    color_tone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    ribbon_color: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    latest_instruction: Mapped[str | None] = mapped_column(Text, nullable=True)
+    preview_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    provider_status: Mapped[str] = mapped_column(String(40), default="configuration_required")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
+class BouquetPlanVersion(Base):
+    """Recoverable plan snapshots; a generated image never replaces the order spec."""
+
+    __tablename__ = "bouquet_plan_versions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    plan_id: Mapped[str] = mapped_column(ForeignKey("bouquet_plans.id"), index=True)
+    snapshot_json: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class Recipient(Base):
+    __tablename__ = "recipients"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    name: Mapped[str] = mapped_column(String(100))
+    phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    address: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    favorite_flowers: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class Occasion(Base):
+    __tablename__ = "occasions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str] = mapped_column(String(100))
+    recipient_name: Mapped[str] = mapped_column(String(100))
+    event_date: Mapped[datetime] = mapped_column(DateTime, index=True)
+    reminder: Mapped[str] = mapped_column(String(40), default="3 gün əvvəl")
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class LoyaltyEvent(Base):
+    __tablename__ = "loyalty_events"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    previous_level: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    new_level: Mapped[str] = mapped_column(String(20))
+    reason: Mapped[str] = mapped_column(String(100))
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class DecorInquiry(Base):
+    __tablename__ = "decor_inquiries"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(100))
+    phone: Mapped[str] = mapped_column(String(30))
+    event_type: Mapped[str] = mapped_column(String(80))
+    event_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    venue: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    budget: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    decor_type: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    image_keys: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), default="new")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)

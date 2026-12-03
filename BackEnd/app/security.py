@@ -1,11 +1,20 @@
 import os
+import secrets
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
 import jwt
 
-# Real layihədə SECRET_KEY mütləq mühit dəyişəni ilə verilməlidir.
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-change-me")
+# Production-da sabit və kifayət qədər uzun gizli açar olmadan tətbiq açılmır.
+# Development rejimində təsadüfi proses-açarı köhnə sabit fallback-dən daha
+# təhlükəsizdir; backend yenidən başladıqda development tokenləri etibarsız olur.
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    if os.getenv("APP_ENV", "development").lower() in {"production", "prod"}:
+        raise RuntimeError("Production üçün SECRET_KEY mühit dəyişəni məcburidir")
+    SECRET_KEY = secrets.token_urlsafe(48)
+if len(SECRET_KEY) < 32:
+    raise RuntimeError("SECRET_KEY ən azı 32 simvol olmalıdır")
 ALGORITHM = "HS256"
 TOKEN_EXPIRE_MINUTES = 60 * 24  # 1 gün
 

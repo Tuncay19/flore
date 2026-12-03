@@ -6,11 +6,11 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      "/auth": "http://localhost:8000",
-      "/catalog": "http://localhost:8000",
-      "/assistant": "http://localhost:8000",
-      "/recipients": "http://localhost:8000",
-      "/occasions": "http://localhost:8000",
+      "/api": {
+        target: "http://127.0.0.1:8000",
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/api/, ""),
+      },
     },
   },
 });

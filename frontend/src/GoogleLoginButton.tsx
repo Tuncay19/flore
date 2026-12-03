@@ -1,24 +1,31 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type TokenOut } from "./api";
 
-const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID?.trim() as string | undefined;
+export const googleLoginAvailable = Boolean(CLIENT_ID);
 
 declare global {
   interface Window {
-    google?: any;
+    google?: {
+      accounts?: {
+        id?: {
+          initialize: (options: Record<string, unknown>) => void;
+          renderButton: (element: HTMLElement, options: Record<string, unknown>) => void;
+        };
+      };
+    };
   }
 }
 
-// Google-un skriptini yalnız lazım olanda yükləyir (index.html-ə toxunmaq lazım deyil)
 function loadGoogleScript(): Promise<void> {
   return new Promise((resolve, reject) => {
     if (window.google?.accounts?.id) return resolve();
 
     const src = "https://accounts.google.com/gsi/client";
-    const existing = document.querySelector(`script[src="${src}"]`);
+    const existing = document.querySelector<HTMLScriptElement>(`script[src="${src}"]`);
     if (existing) {
-      existing.addEventListener("load", () => resolve());
-      existing.addEventListener("error", () => reject());
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => reject(), { once: true });
       return;
     }
 
@@ -32,54 +39,49 @@ function loadGoogleScript(): Promise<void> {
   });
 }
 
-type Props = { onSuccess: (t: TokenOut) => void; onError: (msg: string) => void };
+type Props = { onSuccess: (session: TokenOut) => void; onError: (message: string) => void };
 
 export default function GoogleLoginButton({ onSuccess, onError }: Props) {
   const buttonRef = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onSuccess, onError });
+  const [ready, setReady] = useState(false);
   callbacks.current = { onSuccess, onError };
 
   useEffect(() => {
-    if (!CLIENT_ID) {
-      callbacks.current.onError("VITE_GOOGLE_CLIENT_ID təyin olunmayıb (frontend/.env faylına bax)");
-      return;
-    }
-
+    if (!CLIENT_ID) return;
     let cancelled = false;
 
     loadGoogleScript()
       .then(() => {
-        if (cancelled || !buttonRef.current) return;
-
+        if (cancelled || !buttonRef.current || !window.google?.accounts?.id) return;
         window.google.accounts.id.initialize({
           client_id: CLIENT_ID,
-          // İstifadəçi Google hesabını seçəndə bu funksiya işləyir
           callback: async (response: { credential: string }) => {
             try {
-              const t = await api<TokenOut>("/auth/google", {
+              const session = await api<TokenOut>("/auth/google", {
                 method: "POST",
                 body: { credential: response.credential },
               });
-              callbacks.current.onSuccess(t);
-            } catch (err) {
-              callbacks.current.onError(err instanceof Error ? err.message : "Google ilə giriş alınmadı");
+              callbacks.current.onSuccess(session);
+            } catch (error) {
+              callbacks.current.onError(error instanceof Error ? error.message : "Google ilə giriş alınmadı.");
             }
           },
         });
-
         window.google.accounts.id.renderButton(buttonRef.current, {
           theme: "outline",
           size: "large",
           text: "continue_with",
-          width: 320,
+          width: 330,
+          shape: "rectangular",
         });
+        setReady(true);
       })
-      .catch(() => callbacks.current.onError("Google skripti yüklənmədi (internet bağlantısını yoxla)"));
+      .catch(() => callbacks.current.onError("Google ilə giriş hazırda əlçatan deyil. Bir az sonra yenidən yoxlayın."));
 
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
   }, []);
 
-  return <div className="google-slot" ref={buttonRef} />;
+  if (!CLIENT_ID) return null;
+  return <div className="google-slot" aria-live="polite"><div ref={buttonRef} />{!ready && <span>Google ilə giriş hazırlanır…</span>}</div>;
 }
