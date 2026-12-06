@@ -20,6 +20,7 @@ import { useCatalog } from "../catalog";
 import { api, ApiError, type OrderOut, type User as AuthUser } from "../api";
 import { errorMessage, useLang } from "../i18n";
 import { useLoyalty } from "../loyalty";
+import { OrderProgress, OrderStatusBadge } from "../components/OrderStatus";
 
 type Tab = "overview" | "orders" | "favorites" | "profile" | "loyalty";
 
@@ -32,14 +33,16 @@ const loyaltyLevels = [
 
 export default function UserDashboard({
   onBack,
+  initialTab = "overview",
 }: {
   onBack: () => void;
+  initialTab?: Tab;
 }) {
-  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
 
   const { user, token, logout, updateUser } = useAuth();
   const { t } = useLang();
-  const { data: loyalty } = useLoyalty();
+  const { data: loyalty, reload: reloadLoyalty } = useLoyalty();
   const { flowers } = useCatalog();
 
   const [editingProfile, setEditingProfile] = useState(false);
@@ -73,6 +76,50 @@ export default function UserDashboard({
       .catch(() => setOrders([]))
       .finally(() => setOrdersLoading(false));
   }, [token]);
+
+  // Müştəri öz sifarişini ləğv edir (yalnız "Qəbul edildi" statusunda; qaydanı backend də yoxlayır)
+  const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [cancelError, setCancelError] = useState<{ id: number; message: string } | null>(null);
+
+  async function cancelOrder(id: number) {
+    if (!token) return;
+    if (!window.confirm("Sifarişi ləğv etmək istəyirsiniz?")) return;
+
+    setCancellingId(id);
+    setCancelError(null);
+
+    try {
+      const updated = await api<OrderOut>(`/orders/${id}/cancel`, {
+        method: "POST",
+        token,
+      });
+
+      setOrders((previous) => previous.map((o) => (o.id === id ? updated : o)));
+      reloadLoyalty(); // ləğv olunan sifariş ümumi alışa sayılmır, status dəyişə bilər
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) logout();
+      setCancelError({ id, message: errorMessage(err, t) });
+      // status artıq dəyişmiş ola bilər (məs. "Hazırlanır"), siyahı yenilənir
+      api<OrderOut[]>("/orders", { token })
+        .then(setOrders)
+        .catch(() => {});
+    } finally {
+      setCancellingId(null);
+    }
+  }
+
+  // "Sifarişlərim" açıq olanda statuslar (hazırlanır, yoldadır...) hər 20 saniyədən bir yenilənir
+  useEffect(() => {
+    if (activeTab !== "orders" || !token) return;
+
+    const timer = setInterval(() => {
+      api<OrderOut[]>("/orders", { token })
+        .then(setOrders)
+        .catch(() => {});
+    }, 20000);
+
+    return () => clearInterval(timer);
+  }, [activeTab, token]);
 
   // Ümumi alış və status serverdən gəlir (GET /loyalty/me). Server hələ cavab verməyibsə,
   // sifarişlərin cəmindən hesablanır.
@@ -355,20 +402,59 @@ export default function UserDashboard({
             ) : (
               <div className="user-orders-list">
                 {orders.map((order) => (
-                  <article className="user-order-card" key={order.id}>
-                    <h3>Sifariş №{order.id}</h3>
+                  <article className="user-order-card ord-card" key={order.id}>
+                    <div className="ord-head">
+                      <h3>Sifariş №{order.id}</h3>
+                      <OrderStatusBadge status={order.status} />
+                    </div>
+
+                    <OrderProgress status={order.status} />
+
+                    <ul className="ord-items">
+                      {(order.items ?? []).map((item, i) => (
+                        <li key={i}>
+                          <span>
+                            {item.quantity}× {item.name}
+                          </span>
+                          <b>{(item.unit_price * item.quantity).toFixed(2)} AZN</b>
+                        </li>
+                      ))}
+                    </ul>
+
                     {order.discount > 0 && (
-                      <p>
+                      <p className="ord-meta">
                         Endirim ({order.loyalty_level?.toUpperCase()}{" "}
                         {order.discount_percent}%): −{order.discount} AZN
                       </p>
                     )}
-                    <p>Məbləğ: {order.total} AZN</p>
-                    <p>Status: {order.status}</p>
                     <p>
-                      Tarix:{" "}
-                      {new Date(order.created_at).toLocaleDateString("az-AZ")}
+                      <strong>Cəmi: {order.total} AZN</strong>
                     </p>
+                    <p className="ord-meta">
+                      {new Date(order.created_at).toLocaleString("az-AZ", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}
+                      {order.address ? ` · ${order.address}` : ""}
+                    </p>
+
+                    {order.status === "new" && (
+                      <div className="ord-actions">
+                        <button
+                          className="ord-cancel"
+                          onClick={() => cancelOrder(order.id)}
+                          disabled={cancellingId === order.id}
+                        >
+                          {cancellingId === order.id ? "Ləğv edilir..." : "Sifarişi ləğv et"}
+                        </button>
+                      </div>
+                    )}
+
+                    {cancelError?.id === order.id && (
+                      <p className="ord-meta" role="alert">
+                        {cancelError.message}
+                      </p>
+                    )}
                   </article>
                 ))}
               </div>

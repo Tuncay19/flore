@@ -14,6 +14,7 @@ import { useAuth } from "../Auth";
 import { api, ApiError } from "../api";
 import { errorMessage, useLang } from "../i18n";
 import { refreshCatalog, imageUrl } from "../catalog";
+import { OrderProgress, OrderStatusBadge } from "../components/OrderStatus";
 
 type Product = {
   id: number;
@@ -24,6 +25,29 @@ type Product = {
 };
 
 type Tab = "overview" | "products" | "orders";
+
+type CompanyOrder = {
+  id: number;
+  created_at: string;
+  status: string;
+  customer_name: string;
+  phone: string;
+  address: string;
+  receiver_name: string;
+  receiver_phone: string;
+  payment_method: string;
+  items: { name: string; quantity: number; unit_price: number }[];
+  my_total: number;
+  can_update_status: boolean;
+};
+
+// Şirkətin dəyişə biləcəyi statuslar (ləğvi admin edir)
+const COMPANY_STATUSES = [
+  { id: "new", label: "Qəbul edildi" },
+  { id: "preparing", label: "Hazırlanır" },
+  { id: "delivering", label: "Yoldadır" },
+  { id: "delivered", label: "Çatdırılıb" },
+];
 
 type ServerProduct = {
   id: number;
@@ -45,6 +69,8 @@ export default function CompanyDashboard() {
   const { t } = useLang();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [orders, setOrders] = useState<CompanyOrder[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
 
@@ -67,6 +93,36 @@ export default function CompanyDashboard() {
       .catch(fail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  // Məhsullarıma aid sifarişlər: "Sifarişlərim" açılanda yüklənir və hər 20 saniyədən bir yenilənir
+  useEffect(() => {
+    if (activeTab !== "orders" || !token) return;
+
+    const load = () =>
+      api<CompanyOrder[]>("/companies/me/orders", { token })
+        .then(setOrders)
+        .catch(() => {});
+
+    setOrdersLoading(true);
+    load().finally(() => setOrdersLoading(false));
+
+    const timer = setInterval(load, 20000);
+    return () => clearInterval(timer);
+  }, [activeTab, token]);
+
+  const changeOrderStatus = async (id: number, status: string) => {
+    try {
+      const updated = await api<CompanyOrder>(`/companies/me/orders/${id}`, {
+        method: "PATCH",
+        token: token ?? undefined,
+        body: { status },
+      });
+
+      setOrders((previous) => previous.map((o) => (o.id === id ? updated : o)));
+    } catch (err) {
+      fail(err);
+    }
+  };
 
   const resetForm = () => {
     setName("");
@@ -364,13 +420,80 @@ export default function CompanyDashboard() {
         {activeTab === "orders" && (
           <>
             <h1>Sifarişlərim</h1>
-            <section className="user-section">
-              <ShoppingBag size={30} />
-              <p>
-                Məhsullarınıza aid sifarişlər backend qoşulduqdan
-                sonra burada görünəcək.
-              </p>
-            </section>
+
+            {ordersLoading ? (
+              <p>Sifarişlər yüklənir...</p>
+            ) : orders.length === 0 ? (
+              <section className="user-section">
+                <ShoppingBag size={30} />
+                <p>Məhsullarınıza aid sifariş hələ yoxdur.</p>
+              </section>
+            ) : (
+              orders.map((o) => (
+                <article className="ord-card" key={o.id}>
+                  <div className="ord-head">
+                    <h3>Sifariş №{o.id}</h3>
+                    <OrderStatusBadge status={o.status} />
+                  </div>
+
+                  <OrderProgress status={o.status} />
+
+                  <ul className="ord-items">
+                    {o.items.map((i, idx) => (
+                      <li key={idx}>
+                        <span>
+                          {i.quantity}× {i.name}
+                        </span>
+                        <b>{(i.unit_price * i.quantity).toFixed(2)} AZN</b>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <p className="ord-meta">
+                    {new Date(o.created_at).toLocaleString("az-AZ", {
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    })}
+                  </p>
+                  <p className="ord-meta">
+                    Çatdırılma: {o.address} · Alıcı: {o.receiver_name},{" "}
+                    {o.receiver_phone}
+                  </p>
+                  <p className="ord-meta">
+                    Sifarişçi: {o.customer_name}, {o.phone} · Ödəniş:{" "}
+                    {o.payment_method === "card" ? "kart" : "nağd"}
+                  </p>
+                  <p>
+                    <strong>Məhsullarınızın məbləği: {o.my_total} AZN</strong>
+                  </p>
+
+                  <div className="ord-actions">
+                    {o.can_update_status ? (
+                      <label>
+                        Status:{" "}
+                        <select
+                          className="ord-select"
+                          value={o.status}
+                          onChange={(e) => changeOrderStatus(o.id, e.target.value)}
+                        >
+                          {COMPANY_STATUSES.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : (
+                      <span className="ord-meta">
+                        {o.status === "cancelled"
+                          ? "Sifariş ləğv edilib."
+                          : "Bu sifarişdə başqa məhsullar da var, statusu admin dəyişir."}
+                      </span>
+                    )}
+                  </div>
+                </article>
+              ))
+            )}
           </>
         )}
       </main>

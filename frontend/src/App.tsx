@@ -16,6 +16,8 @@ import CompanyDashboard from "./pages/CompanyDashboard";
 import UserDashboard from "./pages/UserDashboard";
 import CompanyRegister from "./pages/CompanyRegister";
 import "./dashboards.css";
+import "./dark.css";
+import ThemeToggle from "./components/ThemeToggle";
 
 const VIEWS: View[] = ["home", "shop", "favorites", "about", "contact", "checkout"];
 
@@ -33,6 +35,11 @@ export default function App() {
   // Səbət: qonaq üçün brauzerdə, daxil olmuş istifadəçi üçün serverdə də saxlanılır
   const { cart, change, clear } = useCart();
   const [showAccount, setShowAccount] = useState(false);
+  const [accountTab, setAccountTab] = useState<"overview" | "orders">("overview");
+  const openAccount = (tab: "overview" | "orders" = "overview") => {
+    setAccountTab(tab);
+    setShowAccount(true);
+  };
   const [showCompanyRegister, setShowCompanyRegister] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
@@ -49,20 +56,21 @@ export default function App() {
   const orderDone = () => {
     clear();
     toast(t("checkout.success"));
+    openAccount("orders"); // sifariş verildikdən sonra "Sifarişlərim" açılır, status görünür
   };
 
   // Yeni bölmələr (öz səhifəsi var, əsas saytın görünüşünə toxunmur)
   if (showCompanyRegister) {
-    return <div className="dash-scope"><CompanyRegister onBack={() => setShowCompanyRegister(false)} /></div>;
+    return <><ThemeToggle floating /><div className="dash-scope"><CompanyRegister onBack={() => setShowCompanyRegister(false)} /></div></>;
   }
   if (user?.is_admin || user?.role === "admin") {
-    return <div className="dash-scope"><AdminDashboard /></div>;
+    return <><ThemeToggle floating /><div className="dash-scope"><AdminDashboard /></div></>;
   }
   if (user?.role === "company") {
-    return <div className="dash-scope"><CompanyDashboard /></div>;
+    return <><ThemeToggle floating /><div className="dash-scope"><CompanyDashboard /></div></>;
   }
   if (user && showAccount) {
-    return <div className="dash-scope"><UserDashboard onBack={() => setShowAccount(false)} /></div>;
+    return <><ThemeToggle floating /><div className="dash-scope"><UserDashboard initialTab={accountTab} onBack={() => setShowAccount(false)} /></div></>;
   }
 
   return (
@@ -95,8 +103,8 @@ export default function App() {
                 role="button"
                 tabIndex={0}
                 title={t("auth.account")}
-                onClick={() => setShowAccount(true)}
-                onKeyDown={(e) => { if (e.key === "Enter") setShowAccount(true); }}
+                onClick={() => openAccount()}
+                onKeyDown={(e) => { if (e.key === "Enter") openAccount(); }}
               >
                 <UserIcon size={16} />
                 <span className="hide-sm">{user.full_name.split(" ")[0]}</span>
@@ -109,6 +117,7 @@ export default function App() {
               <span className="hide-sm">{t("auth.signIn")}</span>
             </button>
           )}
+          <ThemeToggle />
           <button className="bag" onClick={() => setDrawer(true)} aria-label={t("nav.cart")}>
             <ShoppingBag size={20} /><b>{count}</b>
           </button>

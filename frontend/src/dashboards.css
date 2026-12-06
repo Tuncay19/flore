@@ -1344,3 +1344,24 @@
     grid-column: 1;
   }
 }
+
+/* ---- Sifarişlər: status nişanı, gedişat xətti, siyahı ---- */
+.dash-scope .ord-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.dash-scope .ord-badge { display: inline-block; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 600; background: #f1e5e2; color: #75003c; white-space: nowrap; }
+.dash-scope .ord-new { background: #e8eefc; color: #2b4a8b; }
+.dash-scope .ord-preparing { background: #fff1d6; color: #8a5a00; }
+.dash-scope .ord-delivering { background: #e3f1fb; color: #0b5d8a; }
+.dash-scope .ord-delivered { background: #e2f1e4; color: #28643a; }
+.dash-scope .ord-cancelled { background: #f8e3e3; color: #963737; }
+.dash-scope .ord-steps { list-style: none; display: flex; gap: 6px; margin: 14px 0 6px; padding: 0; }
+.dash-scope .ord-steps li { flex: 1; text-align: center; font-size: 12px; padding: 8px 4px 0; border-top: 3px solid #e6d6d8; color: #80636b; }
+.dash-scope .ord-steps li.done { border-top-color: #75003c; color: #75003c; }
+.dash-scope .ord-steps li.current { font-weight: 700; }
+.dash-scope .ord-items { list-style: none; margin: 10px 0; padding: 0; font-size: 14px; }
+.dash-scope .ord-items li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px solid #f0e5e8; }
+.dash-scope .ord-meta { font-size: 13px; color: #80636b; margin: 4px 0; }
+.dash-scope .ord-select { padding: 8px 10px; border: 1px solid #29151e55; background: #fff; font: inherit; border-radius: 4px; }
+.dash-scope .ord-card { border: 1px solid #29151e33; padding: 18px 20px; margin-bottom: 14px; background: #fff; }
+.dash-scope .ord-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.dash-scope .ord-cancel { background: transparent !important; color: #963737 !important; border: 1px solid #963737 !important; }
+.dash-scope .ord-cancel:disabled { opacity: .5; cursor: default; }

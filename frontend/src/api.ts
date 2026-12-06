@@ -24,6 +24,8 @@ export type OrderOut = {
   discount_percent: number;
   loyalty_level: string | null;
   payment_method?: string;
+  address?: string;
+  receiver_name?: string;
   items?: { product_id: number | null; name: string; unit_price: number; quantity: number }[];
 };
 

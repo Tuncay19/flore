@@ -37,6 +37,11 @@ export default function Checkout({ cart, go, done }: Props) {
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // Sifariş yalnız daxil olmuş istifadəçi üçündür
+    if (!user || !token) {
+      openAuth(t("checkout.loginRequired"));
+      return;
+    }
     const f = new FormData(e.currentTarget);
     const val = (name: string) => String(f.get(name) ?? "").trim();
     setBusy(true);
@@ -105,10 +110,17 @@ export default function Checkout({ cart, go, done }: Props) {
             <label><input type="radio" checked={payment === "cash"} onChange={() => setPayment("cash")} name="payment" /> {t("checkout.payCash")}</label>
           </fieldset>
 
+          {!user && <p className="form-error">{t("checkout.loginRequired")}</p>}
           {error && <p className="form-error">{error}</p>}
-          <button className="primary" disabled={busy}>
-            {busy ? t("checkout.sending") : t("checkout.confirm")} <ArrowRight size={18} />
-          </button>
+          {user ? (
+            <button className="primary" disabled={busy}>
+              {busy ? t("checkout.sending") : t("checkout.confirm")} <ArrowRight size={18} />
+            </button>
+          ) : (
+            <button type="button" className="primary" onClick={() => openAuth(t("checkout.loginRequired"))}>
+              {t("auth.signIn")} <ArrowRight size={18} />
+            </button>
+          )}
           <small>{t("checkout.cardNote")}</small>
         </div>
       </form>

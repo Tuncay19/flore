@@ -93,3 +93,38 @@ def my_orders(user: models.User = Depends(get_current_user), db: Session = Depen
         .order_by(models.Order.created_at.desc(), models.Order.id.desc())
     )
     return [schemas.OrderOut.model_validate(o) for o in db.scalars(stmt).all()]
+
+
+# Müştəri sifarişi yalnız bu statuslarda ləğv edə bilər (hazırlanmağa başlayandan sonra yox)
+CUSTOMER_CAN_CANCEL = {"new"}
+
+
+@router.post("/{order_id}/cancel", response_model=schemas.OrderOut)
+def cancel_order(
+    order_id: int,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Müştəri öz sifarişini ləğv edir (yalnız "Qəbul edildi" statusunda)."""
+    order = db.scalar(
+        select(models.Order)
+        .options(selectinload(models.Order.items))
+        .where(models.Order.id == order_id, models.Order.user_id == user.id)
+    )
+    if order is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Sifariş tapılmadı")
+    if order.status == "cancelled":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Sifariş artıq ləğv edilib")
+    if order.status not in CUSTOMER_CAN_CANCEL:
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "Sifariş artıq hazırlanır və ya çatdırılır, ləğv etmək mümkün deyil. Bizimlə əlaqə saxlayın.",
+        )
+
+    order.status = "cancelled"
+    db.flush()
+    # Ləğv olunmuş sifariş ümumi alışa sayılmır: daimi müştəri statusu yenidən hesablanır
+    loyalty.sync_level(db, user, f"order-cancel:{order.id}")
+    db.commit()
+    db.refresh(order)
+    return schemas.OrderOut.model_validate(order)

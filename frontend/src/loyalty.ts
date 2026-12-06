@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { useAuth } from "./Auth";
 
@@ -23,6 +23,8 @@ export function useLoyalty() {
   const { token } = useAuth();
   const [data, setData] = useState<Loyalty | null>(null);
   const [loading, setLoading] = useState(false);
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
 
   useEffect(() => {
     if (!token) {
@@ -47,7 +49,7 @@ export function useLoyalty() {
     return () => {
       off = true;
     };
-  }, [token]);
+  }, [token, version]);
 
-  return { data, loading };
+  return { data, loading, reload };
 }

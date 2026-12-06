@@ -14,6 +14,7 @@ import {
 import { useAuth } from "../Auth";
 import { API, api, type OrderOut } from "../api";
 import { errorMessage, useLang } from "../i18n";
+import { ORDER_STATUSES, OrderStatusBadge } from "../components/OrderStatus";
 
 type Tab = "overview" | "companies" | "users" | "orders";
 
@@ -50,6 +51,8 @@ type AdminUser = {
 type AdminOrder = OrderOut & {
   customer_name: string;
   phone: string;
+  receiver_name: string;
+  receiver_phone: string;
   user_id: number | null;
 };
 
@@ -124,6 +127,26 @@ export default function AdminDashboard() {
   };
 
   // Sənəd yalnız admin tokeni ilə açılır, ona görə fayl yüklənib yeni pəncərədə göstərilir
+  // Sifarişin statusunu dəyişir (hazırlanır, yoldadır, çatdırılıb, ləğv edilib)
+  const changeOrderStatus = async (id: number, status: string) => {
+    if (!token) return;
+
+    try {
+      const updated = await api<AdminOrder>(`/admin/orders/${id}`, {
+        method: "PATCH",
+        token,
+        body: { status },
+      });
+
+      setOrders((previous) =>
+        previous.map((order) => (order.id === id ? { ...order, ...updated } : order))
+      );
+      load(); // ümumi satış statistikası yenilənsin (ləğv olunan sayılmır)
+    } catch (err) {
+      setError(errorMessage(err, t));
+    }
+  };
+
   const openDocument = async (id: number) => {
     try {
       const res = await fetch(`${API}/admin/companies/${id}/document`, {
@@ -381,24 +404,57 @@ export default function AdminDashboard() {
                 <p>Hələ sifariş yoxdur.</p>
               ) : (
                 orders.map((o) => (
-                  <div className="company-application" key={o.id}>
-                    <div>
+                  <article className="ord-card" key={o.id}>
+                    <div className="ord-head">
                       <h3>
                         №{o.id} · {o.customer_name}
                       </h3>
-                      <p>
-                        {(o.items ?? [])
-                          .map((i) => `${i.quantity}× ${i.name}`)
-                          .join(", ")}
-                      </p>
-                      <p>
-                        {new Date(o.created_at).toLocaleDateString("az-AZ")} ·{" "}
-                        {o.user_id ? "Qeydiyyatlı" : "Qonaq"}
-                      </p>
+                      <OrderStatusBadge status={o.status} />
                     </div>
 
-                    <span className="status approved">{o.total} AZN</span>
-                  </div>
+                    <ul className="ord-items">
+                      {(o.items ?? []).map((i, idx) => (
+                        <li key={idx}>
+                          <span>
+                            {i.quantity}× {i.name}
+                          </span>
+                          <b>{(i.unit_price * i.quantity).toFixed(2)} AZN</b>
+                        </li>
+                      ))}
+                    </ul>
+
+                    <p className="ord-meta">
+                      {new Date(o.created_at).toLocaleString("az-AZ", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })}{" "}
+                      · {o.phone} · {o.address}
+                    </p>
+                    <p className="ord-meta">
+                      Alıcı: {o.receiver_name}, {o.receiver_phone} · Ödəniş:{" "}
+                      {o.payment_method === "card" ? "kart" : "nağd"}
+                    </p>
+                    <p>
+                      <strong>Cəmi: {o.total} AZN</strong>
+                    </p>
+
+                    <div className="ord-actions">
+                      <label>
+                        Status:{" "}
+                        <select
+                          className="ord-select"
+                          value={o.status}
+                          onChange={(e) => changeOrderStatus(o.id, e.target.value)}
+                        >
+                          {ORDER_STATUSES.map((s) => (
+                            <option key={s.id} value={s.id}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                  </article>
                 ))
               )}
             </div>
