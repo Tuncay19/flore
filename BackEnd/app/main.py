@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 from collections import defaultdict, deque
 from time import monotonic
@@ -8,6 +9,8 @@ from urllib import request as urlrequest
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 from sqlalchemy import func, inspect, or_, select, text
@@ -18,9 +21,10 @@ from .bouquet import build_plan, build_preview_prompt, refine_plan
 from .database import Base, SessionLocal, engine, get_db
 from .deps import get_current_user, get_optional_user
 from .pricing import CATALOG, CATALOG_BY_ID, LOYALTY_LEVELS, calculate_quote, loyalty_for, next_loyalty_level
-from .routers import favorites, orders
+from .migrate import ensure_columns
+from .routers import admin, cart, catalog as catalog_router, companies, favorites, orders
 from .security import create_access_token, hash_password, verify_password
-from .seed import seed_products
+from .seed import seed_admin, seed_loyalty_tiers, seed_products
 
 def _add_missing_columns() -> None:
     """Non-destructive SQLite/Postgres-friendly upgrade for existing local data.
@@ -33,6 +37,12 @@ def _add_missing_columns() -> None:
         "users": {
             "country_code": "VARCHAR(8)",
             "birth_date": "VARCHAR(10)",
+            "address": "VARCHAR(255)",
+            "loyalty_level": "VARCHAR(20) NOT NULL DEFAULT 'silver'",
+            "role": "VARCHAR(20) NOT NULL DEFAULT 'user'",
+        },
+        "products": {
+            "company_id": "INTEGER REFERENCES companies(id)",
         },
         "orders": {
             "delivery_zone": "VARCHAR(20)",
@@ -45,7 +55,11 @@ def _add_missing_columns() -> None:
             "discount_minor": "INTEGER NOT NULL DEFAULT 0",
             "total_minor": "INTEGER NOT NULL DEFAULT 0",
             "loyalty_level": "VARCHAR(20)",
+            "discount_percent": "INTEGER NOT NULL DEFAULT 0",
             "bouquet_plan_id": "VARCHAR(36)",
+        },
+        "order_items": {
+            "selected_color": "VARCHAR(20)",
         },
     }
     inspector = inspect(engine)
@@ -61,10 +75,22 @@ def _add_missing_columns() -> None:
 
 Base.metadata.create_all(bind=engine)
 _add_missing_columns()
+ensure_columns(engine)
 with SessionLocal() as _db:
     seed_products(_db)
+    seed_loyalty_tiers(_db)
+    seed_admin(_db)
+    companies.purge_rejected(_db)
 
 app = FastAPI(title="Florè API")
+@app.middleware("http")
+async def catch_unhandled_errors(request, call_next):
+    try:
+        return await call_next(request)
+    except Exception:
+        logging.getLogger("uvicorn.error").exception("Xəta: %s %s", request.method, request.url.path)
+        return JSONResponse({"detail": "Serverdə xəta baş verdi. Backend terminalına baxın."}, status_code=500)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -83,6 +109,13 @@ app.add_middleware(
 # than replaces them.
 app.include_router(favorites.router)
 app.include_router(orders.router)
+app.include_router(cart.router)
+app.include_router(companies.router)
+app.include_router(catalog_router.router)
+app.include_router(admin.router)
+
+companies.PRODUCT_IMG_DIR.mkdir(parents=True, exist_ok=True)
+app.mount(companies.PRODUCT_IMG_URL, StaticFiles(directory=companies.PRODUCT_IMG_DIR), name="product-images")
 
 _assistant_requests: dict[str, deque[float]] = defaultdict(deque)
 _bouquet_requests: dict[str, deque[float]] = defaultdict(deque)
@@ -219,6 +252,15 @@ def health():
 
 # ---------------------------- AUTH ----------------------------
 
+def _ensure_can_login(db: Session, user: models.User) -> None:
+    if user.role != "company":
+        return
+    company = db.scalar(select(models.Company).where(models.Company.user_id == user.id))
+    if company is None or company.status == "pending":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Şirkət müraciəti hələ təsdiqlənməyib")
+    if company.status == "rejected":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Şirkət müraciəti rədd edilib")
+
 @app.post("/auth/register", response_model=schemas.TokenOut, status_code=201)
 def register(data: schemas.RegisterIn, db: Session = Depends(get_db)):
     email = data.email.lower()
@@ -238,6 +280,7 @@ def login(data: schemas.LoginIn, db: Session = Depends(get_db)):
     user = db.scalar(select(models.User).where(models.User.email == data.email.lower()))
     if not user or not user.password_hash or not verify_password(data.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-poçt və ya parol yanlışdır")
+    _ensure_can_login(db, user)
     return schemas.TokenOut(access_token=create_access_token(user.id), user=user)
 
 
@@ -265,11 +308,22 @@ def google_login(data: schemas.GoogleLoginIn, db: Session = Depends(get_db)):
         _loyalty_event(db, user.id, None, "SILVER", "Google ilə qeydiyyat")
         db.commit()
         db.refresh(user)
+    _ensure_can_login(db, user)
     return schemas.TokenOut(access_token=create_access_token(user.id), user=user)
 
 
 @app.get("/auth/me", response_model=schemas.UserOut)
 def me(current_user: models.User = Depends(get_current_user)):
+    return current_user
+
+
+@app.patch("/auth/me", response_model=schemas.UserOut)
+def update_me(data: schemas.ProfileUpdate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
+    for key, value in data.model_dump(exclude_unset=True).items():
+        if value is not None:
+            setattr(current_user, key, value.strip() if isinstance(value, str) else value)
+    db.commit()
+    db.refresh(current_user)
     return current_user
 
 

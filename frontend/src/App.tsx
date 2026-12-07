@@ -5,11 +5,16 @@ import { AuthModal, useAuth } from "./Auth";
 import { api, type User } from "./api";
 import BouquetStudio from "./BouquetStudio";
 import type { BouquetPlan } from "./bouquet";
-import { applyLocale, type Locale } from "./i18n";
+import { applyLocale, type Locale } from "./locale";
+import AdminDashboard from "./pages/AdminDashboard";
+import CompanyDashboard from "./pages/CompanyDashboard";
+import CompanyRegister from "./pages/CompanyRegister";
+import UserDashboard from "./pages/UserDashboard";
 import "./auth.css";
 import "./locale.css";
+import "./dashboards.css";
 
-type View = "home" | "catalog" | "studio" | "services" | "decor" | "delivery" | "assistant" | "planner" | "favorites" | "loyalty" | "account" | "checkout";
+type View = "home" | "catalog" | "studio" | "services" | "decor" | "delivery" | "assistant" | "planner" | "favorites" | "loyalty" | "account" | "dashboard" | "checkout";
 type CartItem = Flower & { quantity: number };
 type Occasion = { id: number; title: string; person: string; date: string; reminder: string };
 type ChatMessage = { from: "assistant" | "user"; text: string };
@@ -24,7 +29,7 @@ const azMonth = (date: string) => ["yan", "fev", "mar", "apr", "may", "iyn", "iy
 const storage = <T,>(key: string, fallback: T): T => {
   try { const saved = localStorage.getItem(key); return saved ? JSON.parse(saved) as T : fallback; } catch { return fallback; }
 };
-const validViews: View[] = ["home", "catalog", "studio", "services", "decor", "delivery", "assistant", "planner", "favorites", "loyalty", "account", "checkout"];
+const validViews: View[] = ["home", "catalog", "studio", "services", "decor", "delivery", "assistant", "planner", "favorites", "loyalty", "account", "dashboard", "checkout"];
 
 function makeSuggestion(budget: number, mood?: Mood) {
   const pool = mood ? flowers.filter((flower) => flower.moods.includes(mood)) : flowers;
@@ -48,7 +53,7 @@ export default function App() {
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
-  const [authOpen, setAuthOpen] = useState(false);
+  const [companyRegisterOpen, setCompanyRegisterOpen] = useState(false);
   const [bouquetPlan, setBouquetPlan] = useState<BouquetPlan | null>(null);
   const [locale, setLocale] = useState<Locale>(() => (localStorage.getItem("flore-locale") as Locale) || "az");
   const [theme, setTheme] = useState<"light" | "dark">(() => {
@@ -57,7 +62,7 @@ export default function App() {
   });
   // Açılış ekranı yalnız tətbiq yenidən yüklənəndə göstərilir; daxili naviqasiya onu təkrarlamır.
   const [splash, setSplash] = useState(true);
-  const { user, setSession, logout } = useAuth();
+  const { user, setSession, logout, authOpen, openAuth, closeAuth } = useAuth();
   const total = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -104,10 +109,14 @@ export default function App() {
   };
   const dismissSplash = () => setSplash(false);
 
+  if (user?.is_admin || user?.role === "admin") return <div className="dash-scope"><AdminDashboard /></div>;
+  if (user?.role === "company") return <div className="dash-scope"><CompanyDashboard /></div>;
+  if (companyRegisterOpen) return <div className="dash-scope"><CompanyRegister onBack={() => setCompanyRegisterOpen(false)} /></div>;
+
   return <div className="app-shell">
     {splash && <Splash dismiss={dismissSplash} />}
     <div className="announcement-bar"><span>Florè · Bakı</span><p>Gül seçimi, özəl günlər və düşünülmüş detallar</p><button onClick={() => go("catalog")}>Kataloqa keç <ArrowRight size={14}/></button></div>
-    <Header view={view} go={go} count={count} menu={menu} setMenu={setMenu} openCart={() => setDrawer(true)} userName={user?.full_name} openAuth={() => setAuthOpen(true)} logout={logout} locale={locale} setLocale={setLocale} theme={theme} setTheme={setTheme} />
+    <Header view={view} go={go} count={count} menu={menu} setMenu={setMenu} openCart={() => setDrawer(true)} userName={user?.full_name} openAuth={openAuth} logout={logout} locale={locale} setLocale={setLocale} theme={theme} setTheme={setTheme} />
     <main>
       {view === "home" && <Home go={go} />}
       {view === "catalog" && <Catalog cart={cart} change={change} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />}
@@ -118,22 +127,23 @@ export default function App() {
       {view === "assistant" && <Assistant addSelection={addSelection} go={go} />}
       {view === "planner" && <Planner occasions={occasions} setOccasions={setOccasions} go={go} user={user} />}
       {view === "favorites" && <Favorites favorites={favorites} change={change} toggleFavorite={toggleFavorite} go={go} />}
-      {view === "loyalty" && <LoyaltyPage user={user} openAuth={() => setAuthOpen(true)} />}
-      {view === "account" && <AccountPage user={user} openAuth={() => setAuthOpen(true)} go={go} />}
+      {view === "loyalty" && <LoyaltyPage user={user} openAuth={openAuth} />}
+      {view === "account" && <AccountPage user={user} openAuth={openAuth} go={go} />}
+      {view === "dashboard" && <UserDashboard onBack={() => go("home")} />}
       {view === "checkout" && <Checkout cart={cart} total={total} change={change} go={go} user={user} bouquetPlan={bouquetPlan} complete={(order) => { setCart([]); setBouquetPlan(null); notify(`Sorğu #${order.id} qeydə alındı.`); }} />}
     </main>
     {view === "catalog" && cart.length > 0 && <button className="catalog-studio-float" onClick={() => go("studio")}><Sparkles size={18}/><span>AI Buket Studiyası</span><b>{count} gül</b><ArrowRight size={17}/></button>}
     <Cart drawer={drawer} close={() => setDrawer(false)} cart={cart} total={total} change={change} go={go} />
-    <AuthModal open={authOpen} close={() => setAuthOpen(false)} onSession={setSession} />
+    <AuthModal open={authOpen} close={closeAuth} onSession={setSession} />
     {toast && <div className="toast" role="status"><Check size={16} />{toast}</div>}
-    <Footer go={go} />
+    <Footer go={go} registerCompany={() => setCompanyRegisterOpen(true)} />
   </div>;
 }
 
 function Header({ view, go, count, menu, setMenu, openCart, userName, openAuth, logout, locale, setLocale, theme, setTheme }: { view: View; go: (view: View) => void; count: number; menu: boolean; setMenu: (value: boolean) => void; openCart: () => void; userName?: string; openAuth: () => void; logout: () => void; locale: Locale; setLocale: (locale: Locale) => void; theme: "light" | "dark"; setTheme: (theme: "light" | "dark") => void }) {
   const links: { label: string; value: View }[] = [{ label: "Güllər", value: "catalog" }, { label: "Xidmətlər", value: "services" }, { label: "Dekor", value: "decor" }, { label: "Çatdırılma", value: "delivery" }];
   const secondary: { label: string; value: View }[] = [{ label: "Hesab", value: "account" }, { label: "Özəl günlər", value: "planner" }, { label: "Süni intellekt köməkçisi", value: "assistant" }, { label: "Statuslar", value: "loyalty" }, { label: "Sevimlilər", value: "favorites" }];
-  return <header className="site-header"><button className="brand" onClick={() => go("home")} aria-label="Florè ana səhifə">Florè</button><nav className="desktop-nav">{links.map((link) => <button className={view === link.value ? "active" : ""} key={link.value} onClick={() => go(link.value)}>{link.label}</button>)}</nav><div className="header-actions"><label className="locale-picker"><span className="sr-only">Dil</span><select aria-label="Dil seçin" value={locale} onChange={(event) => setLocale(event.target.value as Locale)}><option value="az">AZ</option><option value="ru">RU</option><option value="en">EN</option></select></label><button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Açıq rejimə keç" : "Tünd rejimə keç"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Açıq rejim" : "Tünd rejim"}>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button>{userName ? <button className="account-action" onClick={() => go("account")} title="Hesab bölməsi">{userName.split(" ")[0]}</button> : <button className="account-action" onClick={openAuth}>Daxil ol</button>}<button className="text-action" onClick={() => go("favorites")} aria-label="Sevimlilər"><Heart size={18} /><span>Sevimlilər</span></button><button className="bag-button" onClick={openCart} aria-label="Səbəti aç"><ShoppingBag size={19} /><b>{count}</b></button><button className="menu-button" onClick={() => setMenu(!menu)} aria-label={menu ? "Menyunu bağla" : "Menyunu aç"}>{menu ? <X /> : <Menu />}</button></div><nav className={menu ? "mobile-nav open" : "mobile-nav"}>{[...links, ...secondary].map((link) => <button key={link.value} onClick={() => go(link.value)}>{link.label}<ChevronRight size={18} /></button>)}{userName && <button onClick={logout}>Hesabdan çıx<ChevronRight size={18} /></button>}</nav></header>;
+  return <header className="site-header"><button className="brand" onClick={() => go("home")} aria-label="Florè ana səhifə">Florè</button><nav className="desktop-nav">{links.map((link) => <button className={view === link.value ? "active" : ""} key={link.value} onClick={() => go(link.value)}>{link.label}</button>)}</nav><div className="header-actions"><label className="locale-picker"><span className="sr-only">Dil</span><select aria-label="Dil seçin" value={locale} onChange={(event) => setLocale(event.target.value as Locale)}><option value="az">AZ</option><option value="ru">RU</option><option value="en">EN</option></select></label><button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Açıq rejimə keç" : "Tünd rejimə keç"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Açıq rejim" : "Tünd rejim"}>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button>{userName ? <button className="account-action" onClick={() => go("dashboard")} title="Hesab bölməsi">{userName.split(" ")[0]}</button> : <button className="account-action" onClick={openAuth}>Daxil ol</button>}<button className="text-action" onClick={() => go("favorites")} aria-label="Sevimlilər"><Heart size={18} /><span>Sevimlilər</span></button><button className="bag-button" onClick={openCart} aria-label="Səbəti aç"><ShoppingBag size={19} /><b>{count}</b></button><button className="menu-button" onClick={() => setMenu(!menu)} aria-label={menu ? "Menyunu bağla" : "Menyunu aç"}>{menu ? <X /> : <Menu />}</button></div><nav className={menu ? "mobile-nav open" : "mobile-nav"}>{[...links, ...secondary].map((link) => <button key={link.value} onClick={() => go(link.value)}>{link.label}<ChevronRight size={18} /></button>)}{userName && <button onClick={logout}>Hesabdan çıx<ChevronRight size={18} /></button>}</nav></header>;
 }
 
 function Splash({ dismiss }: { dismiss: () => void }) {
@@ -326,4 +336,4 @@ function Cart({ drawer, close, cart, total, change, go }: { drawer: boolean; clo
   return <><button className={drawer ? "cart-overlay open" : "cart-overlay"} onClick={close} aria-label="Səbəti bağla"/><aside className={drawer ? "cart-drawer open" : "cart-drawer"} aria-label="Səbət"><button className="drawer-close" onClick={close} aria-label="Səbəti bağla"><X/></button><p className="eyebrow">SƏBƏTİN</p><h2>Seçimin</h2>{cart.length ? <><div className="drawer-list">{cart.map((item) => <article key={item.id}><img src={item.image} alt={item.name}/><div><h3>{item.name}</h3><p>{price(item.price)} / ədəd</p><div className="mini-counter"><button onClick={() => change(item, -1)}><Minus size={13}/></button><b>{item.quantity}</b><button onClick={() => change(item, 1)}><Plus size={13}/></button></div></div><strong>{price(item.price * item.quantity)}</strong></article>)}</div><div className="drawer-total"><span>Cəmi</span><b>{price(total)}</b></div><button className="primary full" onClick={() => { close(); go("checkout"); }}>Sifarişi tamamla <ArrowRight size={17}/></button></> : <div className="drawer-empty"><ShoppingBag size={28}/><p>Səbətiniz hələ boşdur.</p></div>}</aside></>;
 }
 
-function Footer({ go }: { go: (view: View) => void }) { return <footer><div><button className="footer-brand" onClick={() => go("home")}>Florè</button><p>Gülləri öz zövqünlə seç, hadisəni öz dilinlə bəzə.</p></div><div><p className="footer-label">KƏŞF ET</p><button onClick={() => go("catalog")}>Güllər</button><button onClick={() => go("services")}>Xidmətlər</button><button onClick={() => go("decor")}>Dekor arxivi</button><button onClick={() => go("planner")}>Özəl günlər</button></div><div><p className="footer-label">MƏLUMAT</p><button onClick={() => go("delivery")}>Çatdırılma və ödəniş</button><button onClick={() => go("loyalty")}>Statuslar</button><button onClick={() => go("assistant")}>Süni intellekt köməkçisi</button><p>Əlaqə və sosial hesablar biznes tərəfindən təsdiqləndikdə burada yerləşdiriləcək.</p></div><small>© {new Date().getFullYear()} Florè · Məxfilik və istifadə qaydaları konfiqurasiya mərhələsindədir.</small></footer>; }
+function Footer({ go, registerCompany }: { go: (view: View) => void; registerCompany: () => void }) { return <footer><div><button className="footer-brand" onClick={() => go("home")}>Florè</button><p>Gülləri öz zövqünlə seç, hadisəni öz dilinlə bəzə.</p></div><div><p className="footer-label">KƏŞF ET</p><button onClick={() => go("catalog")}>Güllər</button><button onClick={() => go("services")}>Xidmətlər</button><button onClick={() => go("decor")}>Dekor arxivi</button><button onClick={() => go("planner")}>Özəl günlər</button></div><div><p className="footer-label">MƏLUMAT</p><button onClick={() => go("delivery")}>Çatdırılma və ödəniş</button><button onClick={() => go("loyalty")}>Statuslar</button><button onClick={() => go("assistant")}>Süni intellekt köməkçisi</button><button onClick={registerCompany}>Şirkət kimi qoşul</button><p>Əlaqə və sosial hesablar biznes tərəfindən təsdiqləndikdə burada yerləşdiriləcək.</p></div><small>© {new Date().getFullYear()} Florè · Məxfilik və istifadə qaydaları konfiqurasiya mərhələsindədir.</small></footer>; }

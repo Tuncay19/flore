@@ -29,9 +29,19 @@ class UserOut(BaseModel):
     phone: str | None
     country_code: str | None
     birth_date: str | None
+    address: str | None = None
+    loyalty_level: str = "silver"
     is_admin: bool
+    role: str = "user"
     created_at: datetime
     model_config = {"from_attributes": True}
+
+
+class ProfileUpdate(BaseModel):
+    full_name: str | None = Field(default=None, min_length=2, max_length=100)
+    phone: str | None = Field(default=None, max_length=30)
+    address: str | None = Field(default=None, max_length=255)
+    birth_date: str | None = Field(default=None, max_length=10)
 
 
 class TokenOut(BaseModel):
@@ -77,6 +87,7 @@ class OrderItemOut(BaseModel):
     name: str
     unit_price: float
     quantity: int
+    selected_color: str | None = None
     model_config = {"from_attributes": True}
 
 
@@ -166,7 +177,7 @@ class OrderRequestOut(BaseModel):
 
 
 class OrderStatusIn(BaseModel):
-    status: Literal["confirmed", "completed", "cancelled", "refunded"]
+    status: Literal["new", "preparing", "delivering", "delivered", "confirmed", "completed", "cancelled", "refunded"]
 
 
 BouquetStyle = Literal["Romantik", "Minimal", "Klassik", "Premium", "Modern", "Pastel", "Dramatik", "Zərif"]
@@ -285,3 +296,158 @@ class DecorInquiryOut(BaseModel):
     status: str
     created_at: datetime
     model_config = {"from_attributes": True}
+
+
+# Main branch admin, company and authenticated-cart API contracts.
+class TierOut(BaseModel):
+    code: str
+    name: str
+    min_spent: float
+    discount_percent: int
+    model_config = {"from_attributes": True}
+
+
+class CartAdd(BaseModel):
+    product_id: int
+    quantity: int = Field(default=1, ge=1, le=200)
+    selected_color: str = Field(default="", max_length=20)
+
+
+class CartMergeIn(BaseModel):
+    items: list[CartAdd] = Field(max_length=100)
+
+
+class CartChange(BaseModel):
+    delta: int = Field(ge=-200, le=200)
+
+
+class CartItemOut(BaseModel):
+    product_id: int
+    name: str
+    category: str
+    image_url: str | None
+    selected_color: str
+    unit_price: float
+    quantity: int
+    line_total: float
+
+
+class CartOut(BaseModel):
+    items: list[CartItemOut]
+    count: int
+    subtotal: float
+    discount_percent: int
+    discount: float
+    total: float
+
+
+SECTORS = Literal["flowers", "gifts", "decor", "other"]
+
+
+class CompanyRegisterIn(BaseModel):
+    company_name: str = Field(min_length=2, max_length=100)
+    email: EmailStr
+    phone: str = Field(min_length=5, max_length=30)
+    address: str = Field(min_length=3, max_length=255)
+    sector: SECTORS
+    password: str = Field(min_length=8, max_length=72)
+    document_name: str = Field(min_length=1, max_length=150)
+    document_data: str = Field(min_length=20, max_length=5_000_000)
+
+
+class CompanyOut(BaseModel):
+    id: int
+    name: str
+    email: EmailStr
+    phone: str
+    address: str
+    sector: str
+    status: Literal["pending", "approved", "rejected"]
+    document_name: str
+    created_at: datetime
+    reviewed_at: datetime | None
+
+
+class CompanyStatusIn(BaseModel):
+    status: Literal["approved", "rejected"]
+
+
+class CompanyProductIn(BaseModel):
+    name: str = Field(min_length=1, max_length=150)
+    price: float = Field(gt=0, le=100000)
+    description: str = Field(default="", max_length=2000)
+    image: str | None = Field(default=None, max_length=8_000_000)
+
+
+class CompanyProductOut(BaseModel):
+    id: int
+    name: str
+    price: float
+    description: str
+    image: str | None
+
+
+class CatalogProductOut(BaseModel):
+    id: int
+    name: str
+    price: float
+    description: str
+    image: str | None
+    company_name: str
+
+
+class AdminStatsOut(BaseModel):
+    companies_total: int
+    companies_pending: int
+    companies_approved: int
+    companies_rejected: int
+    users_total: int
+    orders_total: int
+    revenue_total: float
+
+
+class AdminUserOut(BaseModel):
+    id: int
+    full_name: str
+    email: EmailStr
+    role: str
+    loyalty_level: str
+    created_at: datetime
+
+
+class AdminOrderOut(BaseModel):
+    id: int
+    customer_name: str
+    phone: str
+    address: str
+    receiver_name: str
+    receiver_phone: str
+    payment_method: str
+    user_id: int | None
+    total: float
+    status: str
+    created_at: datetime
+    items: list[OrderItemOut]
+
+
+class CompanyOrderStatusIn(BaseModel):
+    status: Literal["preparing", "delivering", "delivered"]
+
+
+class CompanyOrderOut(BaseModel):
+    id: int
+    created_at: datetime
+    status: str
+    customer_name: str
+    phone: str
+    address: str
+    receiver_name: str
+    receiver_phone: str
+    payment_method: str
+    items: list[OrderItemOut]
+    my_total: float
+    can_update_status: bool
+
+
+class MessageOut(BaseModel):
+    message: str

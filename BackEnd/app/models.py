@@ -20,12 +20,15 @@ class User(Base):
     phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     country_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
     birth_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    loyalty_level: Mapped[str] = mapped_column(String(20), default="silver")
     # Yalnız Google ilə daxil olanların parolu olmur
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     google_id: Mapped[str | None] = mapped_column(
         String(64), unique=True, index=True, nullable=True
     )
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    role: Mapped[str] = mapped_column(String(20), default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
@@ -39,6 +42,7 @@ class Product(Base):
     category: Mapped[str] = mapped_column(String(50), index=True)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     stock: Mapped[int] = mapped_column(default=0)
+    company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id"), nullable=True, index=True)
 
 
 # ---------------- Sevimlilər ----------------
@@ -78,6 +82,7 @@ class Order(Base):
     card_message: Mapped[str | None] = mapped_column(String(200), nullable=True)
     subtotal: Mapped[float] = mapped_column(Float)
     discount: Mapped[float] = mapped_column(Float, default=0.0)
+    discount_percent: Mapped[int] = mapped_column(Integer, default=0)
     total: Mapped[float] = mapped_column(Float)
     points_earned: Mapped[int] = mapped_column(default=0)
     subtotal_minor: Mapped[int] = mapped_column(Integer, default=0)
@@ -104,6 +109,7 @@ class OrderItem(Base):
     name: Mapped[str] = mapped_column(String(150))
     unit_price: Mapped[float] = mapped_column(Float)
     quantity: Mapped[int] = mapped_column()
+    selected_color: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
     order: Mapped["Order"] = relationship(back_populates="items")
 
@@ -176,6 +182,46 @@ class LoyaltyEvent(Base):
     new_level: Mapped[str] = mapped_column(String(20))
     reason: Mapped[str] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
+class LoyaltyTier(Base):
+    __tablename__ = "loyalty_tiers"
+
+    code: Mapped[str] = mapped_column(String(20), primary_key=True)
+    name: Mapped[str] = mapped_column(String(50))
+    min_spent: Mapped[float] = mapped_column(Float, default=0.0, index=True)
+    discount_percent: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class CartItem(Base):
+    __tablename__ = "cart_items"
+    __table_args__ = (UniqueConstraint("user_id", "product_id", "selected_color", name="uq_cart_user_product_color"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    product_id: Mapped[int] = mapped_column(ForeignKey("products.id"))
+    selected_color: Mapped[str] = mapped_column(String(20), default="")
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+
+class Company(Base):
+    __tablename__ = "companies"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), unique=True)
+    name: Mapped[str] = mapped_column(String(100))
+    phone: Mapped[str] = mapped_column(String(30))
+    address: Mapped[str] = mapped_column(String(255))
+    sector: Mapped[str] = mapped_column(String(20))
+    document_name: Mapped[str] = mapped_column(String(150))
+    document_path: Mapped[str] = mapped_column(String(300))
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    user: Mapped["User"] = relationship()
 
 
 class DecorInquiry(Base):

@@ -1,31 +1,61 @@
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { createContext, FormEvent, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, X } from "lucide-react";
 import { api, type TokenOut, type User } from "./api";
 import GoogleLoginButton, { googleLoginAvailable } from "./GoogleLoginButton";
 
-// Giriş vəziyyətini saxlayır: səhifə yenilənəndə də token ilə istifadəçini bərpa edir.
-export function useAuth() {
+type AuthState = {
+  user: User | null;
+  token: string;
+  authOpen: boolean;
+  setSession: (session: TokenOut) => void;
+  updateUser: (user: User) => void;
+  logout: () => void;
+  openAuth: (message?: string) => void;
+  closeAuth: () => void;
+};
+
+const AuthContext = createContext<AuthState | null>(null);
+
+// Giriş vəziyyətini tətbiq boyu paylaşır; səhifə yenilənəndə tokenlə bərpa edir.
+export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState(() => localStorage.getItem("token") || "");
+  const [authOpen, setAuthOpen] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
     if (!token) return;
     api<User>("/auth/me", { token })
       .then(setUser)
-      .catch(() => localStorage.removeItem("token"));
+      .catch(() => {
+        localStorage.removeItem("token");
+        setToken("");
+      });
   }, []);
 
   const setSession = useCallback((session: TokenOut) => {
     localStorage.setItem("token", session.access_token);
+    setToken(session.access_token);
     setUser(session.user);
   }, []);
 
   const logout = useCallback(() => {
     localStorage.removeItem("token");
+    setToken("");
     setUser(null);
   }, []);
 
-  return { user, setSession, logout };
+  const updateUser = useCallback((nextUser: User) => setUser(nextUser), []);
+  const openAuth = useCallback((_message?: string) => setAuthOpen(true), []);
+  const closeAuth = useCallback(() => setAuthOpen(false), []);
+  const value = useMemo(() => ({ user, token, authOpen, setSession, updateUser, logout, openAuth, closeAuth }), [user, token, authOpen, setSession, updateUser, logout, openAuth, closeAuth]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const context = useContext(AuthContext);
+  if (!context) throw new Error("AuthProvider tapılmadı (main.tsx-ə bax)");
+  return context;
 }
 
 type Tab = "login" | "register";

@@ -10,14 +10,33 @@ export type User = {
   country_code?: string | null;
   birth_date?: string | null;
   is_admin: boolean;
+  role: "user" | "admin" | "company";
+  address?: string | null;
+  loyalty_level?: string;
 };
 export type TokenOut = { access_token: string; token_type: string; user: User };
 
-function errorText(data: any): string {
-  if (!data || !data.detail) return "Xəta baş verdi";
-  // 422: məlumat formatı səhv olanda FastAPI siyahı qaytarır
-  if (Array.isArray(data.detail)) return "Məlumatlar düzgün doldurulmayıb (e-poçt formatı, parol ən azı 8 simvol).";
-  return String(data.detail);
+export type OrderOut = {
+  id: number;
+  total: number;
+  status: string;
+  created_at: string;
+  // Daimi müştəri endirimi (backend hesablayır)
+  subtotal: number;
+  discount: number;
+  discount_percent: number;
+  loyalty_level: string | null;
+  payment_method?: string;
+  items?: { product_id: number | null; name: string; unit_price: number; quantity: number }[];
+};
+
+// status 0 = serverə qoşulmaq olmadı, 422 = məlumat formatı səhvdir
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
 }
 
 export async function api<T>(
@@ -36,9 +55,13 @@ export async function api<T>(
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
-    throw new Error("Serverə qoşulmaq olmur. Backend işləyir?");
+    throw new ApiError("", 0);
   }
+
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(errorText(data));
+  if (!res.ok) {
+    const detail = data && typeof data.detail === "string" ? data.detail : "";
+    throw new ApiError(detail, res.status);
+  }
   return data as T;
 }

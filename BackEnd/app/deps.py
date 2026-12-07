@@ -35,3 +35,26 @@ def get_optional_user(
     if not user:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, _BAD_TOKEN)
     return user
+
+
+def require_admin(user: models.User = Depends(get_current_user)) -> models.User:
+    if not (user.is_admin or user.role == "admin"):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bu əməliyyat yalnız admin üçündür")
+    return user
+
+
+def require_company(
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> models.Company:
+    """Təsdiqlənmiş şirkət hesabı; şirkət obyektini qaytarır."""
+    company = (
+        db.query(models.Company).filter(models.Company.user_id == user.id).first()
+        if user.role == "company"
+        else None
+    )
+    if company is None:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bu əməliyyat yalnız şirkət hesabı üçündür")
+    if company.status != "approved":
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Şirkət hesabı təsdiqlənməyib")
+    return company
