@@ -1,18 +1,20 @@
-export type Mood = "Romantik" | "Minimal" | "Zərif" | "Parlaq" | "Pastel" | "Klassik" | "Dramatik" | "Yumşaq";
+export type Color = "red" | "pink" | "white" | "yellow" | "orange" | "purple" | "blue";
 
-export type Flower = {
-  id: number;
-  name: string;
-  price: number;
-  image: string;
-  moods: Mood[];
-  palette: string;
-  story: string;
-};
+// Filtr üçün rənglər. hex yalnız kiçik rəng nöqtəsi üçündür.
+export const COLORS: { id: Color; hex: string }[] = [
+  { id: "red", hex: "#c0262d" },
+  { id: "pink", hex: "#e88aa8" },
+  { id: "white", hex: "#f4f1ec" },
+  { id: "yellow", hex: "#f0c93b" },
+  { id: "orange", hex: "#ee8a3a" },
+  { id: "purple", hex: "#7c4fa0" },
+  { id: "blue", hex: "#4a6fb5" },
+];
+
+// colors: gülün əsas rəngləri. Şəkillərə baxıb lazım olsa özün düzəlt.
+export type Flower = { id: number; name: string; price: number; image: string; colors: Color[] };
 
 const image = (name: string, extension = "jpg") => `/images/flowers/${name}.${extension}`;
-
-export const moods: Mood[] = ["Romantik", "Minimal", "Zərif", "Parlaq", "Pastel", "Klassik", "Dramatik", "Yumşaq"];
 
 export const flowers: Flower[] = [
   { id: 1, name: "Qızılgül", price: 4, image: image("qizilgul", "webp"), moods: ["Romantik", "Klassik", "Dramatik"], palette: "Çəhrayı", story: "Qızılgül bir çox mədəniyyətdə sevgi və qayğının ənənəvi rəmzi sayılır." },
@@ -31,3 +33,6 @@ export const flowers: Flower[] = [
   { id: 14, name: "Orxideya", price: 10, image: image("orxideya", "jpeg"), moods: ["Dramatik", "Zərif", "Klassik"], palette: "Krem", story: "Orxideya zərif silueti ilə daha seçilən, xüsusi jestlərdə istifadə olunur." },
   { id: 15, name: "Gipsofila", price: 4, image: image("gipsofila"), moods: ["Yumşaq", "Minimal", "Pastel"], palette: "Açıq çəhrayı", story: "Gipsofila yüngül teksturası ilə kompozisiyaya hava və balans qatır." },
 ];
+
+export const MIN_PRICE = Math.min(...flowers.map((f) => f.price));
+export const MAX_PRICE = Math.max(...flowers.map((f) => f.price));

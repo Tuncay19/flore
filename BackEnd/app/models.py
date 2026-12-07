@@ -27,6 +27,11 @@ class User(Base):
     google_id: Mapped[str | None] = mapped_column(
         String(64), unique=True, index=True, nullable=True
     )
+    # Şəxsi kabinet: standart çatdırılma ünvanı və doğum tarixi (ixtiyari)
+    address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    birth_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Daimi müştəri statusu: qeydiyyatdan sonra SILVER. Cədvəl: loyalty_tiers.code
+    loyalty_level: Mapped[str] = mapped_column(String(20), default="silver")
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
     role: Mapped[str] = mapped_column(String(20), default="user")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)

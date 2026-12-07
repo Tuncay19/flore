@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 class RegisterIn(BaseModel):
@@ -35,6 +35,22 @@ class UserOut(BaseModel):
     role: str = "user"
     created_at: datetime
     model_config = {"from_attributes": True}
+
+    @model_validator(mode="after")
+    def admin_role(self):
+        # is_admin=True olan köhnə hesablar da "admin" kimi görünsün
+        if self.is_admin:
+            self.role = "admin"
+        return self
+
+
+class ProfileUpdate(BaseModel):
+    """Şəxsi kabinetdə dəyişdirilə bilən sahələr. Göndərilməyən sahələrə toxunulmur."""
+
+    full_name: str | None = Field(default=None, min_length=2, max_length=100)
+    phone: str | None = Field(default=None, max_length=30)
+    address: str | None = Field(default=None, max_length=255)
+    birth_date: date | None = None
 
 
 class ProfileUpdate(BaseModel):
@@ -70,6 +86,7 @@ class FavoriteOut(BaseModel):
 class OrderItemIn(BaseModel):
     product_id: int = Field(ge=1)
     quantity: int = Field(ge=1, le=200)
+    selected_color: str | None = Field(default=None, max_length=20)
 
 
 class OrderIn(BaseModel):
@@ -93,9 +110,15 @@ class OrderItemOut(BaseModel):
 
 class OrderOut(BaseModel):
     id: int
+    subtotal: float
+    discount: float
+    discount_percent: int
+    loyalty_level: str | None
     total: float
     status: str
     payment_method: str
+    address: str
+    receiver_name: str
     created_at: datetime
     items: list[OrderItemOut]
     model_config = {"from_attributes": True}
