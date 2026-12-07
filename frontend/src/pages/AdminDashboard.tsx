@@ -53,6 +53,14 @@ type AdminOrder = OrderOut & {
   user_id: number | null;
 };
 
+const orderStatuses = [
+  { id: "new", label: "Qəbul edildi" },
+  { id: "preparing", label: "Hazırlanır" },
+  { id: "delivering", label: "Yoldadır" },
+  { id: "delivered", label: "Çatdırılıb" },
+  { id: "cancelled", label: "Ləğv edilib" },
+];
+
 const sectorNames: Record<string, string> = {
   flowers: "Gül mağazası",
   gifts: "Hədiyyə mağazası",
@@ -118,6 +126,21 @@ export default function AdminDashboard() {
           : previous.map((company) => (company.id === id ? updated : company))
       );
       load(); // statistika yenilənsin
+    } catch (err) {
+      setError(errorMessage(err, t));
+    }
+  };
+
+  const changeOrderStatus = async (id: number, status: string) => {
+    if (!token) return;
+    try {
+      const updated = await api<AdminOrder>(`/admin/orders/${id}`, {
+        method: "PATCH",
+        token,
+        body: { status },
+      });
+      setOrders((previous) => previous.map((order) => order.id === id ? { ...order, ...updated } : order));
+      load();
     } catch (err) {
       setError(errorMessage(err, t));
     }
@@ -219,7 +242,7 @@ export default function AdminDashboard() {
       <aside className="admin-sidebar">
         <div className="admin-brand">
           <h2>Florè</h2>
-          <span>ADMIN PANEL</span>
+          <span>ADMİN PANELİ</span>
         </div>
 
         <nav>
@@ -247,7 +270,7 @@ export default function AdminDashboard() {
 
       <main className="admin-main">
         <header className="admin-topbar">
-          <span>Florè Administration</span>
+          <span>Florè · İdarəetmə</span>
           <span>{user?.full_name || "Admin"}</span>
         </header>
 
@@ -381,7 +404,7 @@ export default function AdminDashboard() {
                 <p>Hələ sifariş yoxdur.</p>
               ) : (
                 orders.map((o) => (
-                  <div className="company-application" key={o.id}>
+                  <article className="company-application admin-order-card" key={o.id}>
                     <div>
                       <h3>
                         №{o.id} · {o.customer_name}
@@ -392,13 +415,19 @@ export default function AdminDashboard() {
                           .join(", ")}
                       </p>
                       <p>
-                        {new Date(o.created_at).toLocaleDateString("az-AZ")} ·{" "}
+                        {new Date(o.created_at).toLocaleString("az-AZ", { dateStyle: "medium", timeStyle: "short" })} ·{" "}
                         {o.user_id ? "Qeydiyyatlı" : "Qonaq"}
                       </p>
+                      <label className="dashboard-order-control">Sifarişin vəziyyəti
+                        <select value={o.status} onChange={(event) => changeOrderStatus(o.id, event.target.value)}>
+                          {orderStatuses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                          {!orderStatuses.some((item) => item.id === o.status) && <option value={o.status}>{o.status}</option>}
+                        </select>
+                      </label>
                     </div>
 
                     <span className="status approved">{o.total} AZN</span>
-                  </div>
+                  </article>
                 ))
               )}
             </div>

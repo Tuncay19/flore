@@ -54,6 +54,7 @@ export default function App() {
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
   const [companyRegisterOpen, setCompanyRegisterOpen] = useState(false);
+  const [dashboardTab, setDashboardTab] = useState<"overview" | "orders">("overview");
   const [bouquetPlan, setBouquetPlan] = useState<BouquetPlan | null>(null);
   const [locale, setLocale] = useState<Locale>(() => (localStorage.getItem("flore-locale") as Locale) || "az");
   const [theme, setTheme] = useState<"light" | "dark">(() => {
@@ -109,9 +110,10 @@ export default function App() {
   };
   const dismissSplash = () => setSplash(false);
 
-  if (user?.is_admin || user?.role === "admin") return <div className="dash-scope"><AdminDashboard /></div>;
-  if (user?.role === "company") return <div className="dash-scope"><CompanyDashboard /></div>;
-  if (companyRegisterOpen) return <div className="dash-scope"><CompanyRegister onBack={() => setCompanyRegisterOpen(false)} /></div>;
+  const accountRole = user?.role?.toLowerCase();
+  if (user?.is_admin || accountRole === "admin") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><AdminDashboard /></div>;
+  if (accountRole === "company") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyDashboard /></div>;
+  if (companyRegisterOpen) return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyRegister onBack={() => setCompanyRegisterOpen(false)} /></div>;
 
   return <div className="app-shell">
     {splash && <Splash dismiss={dismissSplash} />}
@@ -129,8 +131,8 @@ export default function App() {
       {view === "favorites" && <Favorites favorites={favorites} change={change} toggleFavorite={toggleFavorite} go={go} />}
       {view === "loyalty" && <LoyaltyPage user={user} openAuth={openAuth} />}
       {view === "account" && <AccountPage user={user} openAuth={openAuth} go={go} />}
-      {view === "dashboard" && <UserDashboard onBack={() => go("home")} />}
-      {view === "checkout" && <Checkout cart={cart} total={total} change={change} go={go} user={user} bouquetPlan={bouquetPlan} complete={(order) => { setCart([]); setBouquetPlan(null); notify(`Sorğu #${order.id} qeydə alındı.`); }} />}
+      {view === "dashboard" && <UserDashboard onBack={() => go("home")} initialTab={dashboardTab} />}
+      {view === "checkout" && <Checkout cart={cart} total={total} change={change} go={go} user={user} bouquetPlan={bouquetPlan} complete={(order) => { setCart([]); setBouquetPlan(null); notify(`Sorğu #${order.id} qeydə alındı.`); if (user) { setDashboardTab("orders"); go("dashboard"); } else go("home"); }} />}
     </main>
     {view === "catalog" && cart.length > 0 && <button className="catalog-studio-float" onClick={() => go("studio")}><Sparkles size={18}/><span>AI Buket Studiyası</span><b>{count} gül</b><ArrowRight size={17}/></button>}
     <Cart drawer={drawer} close={() => setDrawer(false)} cart={cart} total={total} change={change} go={go} />
@@ -138,6 +140,13 @@ export default function App() {
     {toast && <div className="toast" role="status"><Check size={16} />{toast}</div>}
     <Footer go={go} registerCompany={() => setCompanyRegisterOpen(true)} />
   </div>;
+}
+
+function PanelThemeToggle({ theme, setTheme }: { theme: "light" | "dark"; setTheme: (theme: "light" | "dark") => void }) {
+  const dark = theme === "dark";
+  return <button className="panel-theme-toggle" type="button" onClick={() => setTheme(dark ? "light" : "dark")} aria-label={dark ? "Açıq rejimə keç" : "Tünd rejimə keç"} title={dark ? "Açıq rejim" : "Tünd rejim"}>
+    {dark ? <Sun size={18} /> : <Moon size={18} />}
+  </button>;
 }
 
 function Header({ view, go, count, menu, setMenu, openCart, userName, openAuth, logout, locale, setLocale, theme, setTheme }: { view: View; go: (view: View) => void; count: number; menu: boolean; setMenu: (value: boolean) => void; openCart: () => void; userName?: string; openAuth: () => void; logout: () => void; locale: Locale; setLocale: (locale: Locale) => void; theme: "light" | "dark"; setTheme: (theme: "light" | "dark") => void }) {
@@ -326,7 +335,7 @@ function Checkout({ cart, change, go, user, bouquetPlan, complete }: { cart: Car
     setSubmitting(true); setMessage("");
     try {
       const order = await api<Order>("/orders/request", { method: "POST", token, body: { contact_name: values.contact_name, phone: values.phone, recipient_name: values.recipient_name, address: values.address, delivery_zone: zone, delivery_date: values.delivery_date || null, delivery_slot: values.delivery_slot || null, note, card_style: cardStyle, bouquet_plan_id: bouquetPlan?.id || null, items: cart.map((item) => ({ product_id: item.id, quantity: item.quantity })) } });
-      complete(order); go("home");
+      complete(order);
     } catch (error) { setMessage(error instanceof Error ? error.message : "Sorğu qeydə alınmadı."); } finally { setSubmitting(false); }
   };
   return <section className="checkout-page"><div className="checkout-title"><p className="eyebrow">SİFARİŞ SORĞUSU</p><h1>Son<br/><em>toxunuşlar.</em></h1><p className="checkout-lede">Məbləğ serverdə yenidən hesablanır. Ödəniş və çatdırılma avtomatik başladılmır.</p></div><form onSubmit={submit} className="checkout-grid"><div className="checkout-fields"><section><h2>1. Əlaqə məlumatları</h2><div className="two-input"><label>Ad, soyad<input name="contact_name" required minLength={2} placeholder="Adınız"/></label><label>Telefon<input name="phone" required type="tel" minLength={5} placeholder="+994 50 000 00 00"/></label></div></section><section><h2>2. Çatdırılma</h2><label>Alıcının adı<input name="recipient_name" required minLength={2} placeholder="Alıcının adı"/></label><label>Ünvan<input name="address" required minLength={5} placeholder="Rayon, küçə, bina və mənzil"/></label><label>Çatdırılma ərazisi<select value={zone} onChange={(event) => setZone(event.target.value as DeliveryZone)} required><option value="">Ərazini seçin</option><option value="central">Mərkəzi Bakı rayonları</option><option value="outer">Bakı ətrafı, Abşeron, Sumqayıt, Xırdalan</option></select></label><div className="two-input"><label>Tarix<input name="delivery_date" type="date"/></label><label>Vaxt aralığı<select name="delivery_slot" defaultValue=""><option value="">Dəqiqləşdiriləcək</option><option>10:00–13:00</option><option>13:00–16:00</option><option>16:00–19:00</option></select></label></div><div className="delivery-unavailable"><Clock3 size={18}/><span><b>Vaxt aralığı ilkin seçimdir.</b> Sorğu qeydə alınır, yekun uyğunluğu Florè komandası təsdiqləyir.</span></div></section><section><h2>3. Təbrik kartı</h2><div className="card-styles">{["rose", "ivory", "night"].map((style) => <button className={cardStyle === style ? `note-card ${style} selected` : `note-card ${style}`} type="button" key={style} onClick={() => setCardStyle(style)} aria-label="Kart dizaynını seç">Florè</button>)}</div><label>Mesajın<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={180} placeholder="Qısa bir təbrik yazın"/></label></section></div><aside className="order-summary"><p className="eyebrow">SİFARİŞ XÜLASƏSİ</p>{cart.map((item) => <div className="summary-item" key={item.id}><img src={item.image} alt={item.name}/><span><b>{item.name}</b><small>{price(item.price)} / ədəd</small></span><div className="summary-counter"><button type="button" onClick={() => change(item, -1)} aria-label={`${item.name} sayını azalt`}><Minus size={13}/></button><b>{item.quantity}</b><button type="button" onClick={() => change(item, 1)} aria-label={`${item.name} sayını artır`}><Plus size={13}/></button></div><strong>{price(item.price * item.quantity)}</strong></div>)}<div className="price-breakdown"><span><i>Aralıq cəm</i><b>{quote ? minorPrice(quote.subtotal_minor) : "—"}</b></span><span><i>Çatdırılma</i><b>{quote ? minorPrice(quote.delivery_minor) : "Ərazi seçin"}</b></span>{quote?.discount_minor ? <span className="discount-line"><i>{quote.loyalty_label} endirimi ({quote.discount_percent}%)</i><b>−{minorPrice(quote.discount_minor)}</b></span> : null}</div><div className="summary-total"><span>Yekun</span><b>{quote ? minorPrice(quote.total_minor) : "—"}</b></div>{quoteState === "loading" && <p className="summary-note">Server məbləği hesablayır…</p>}{message && <p className="summary-error" role="alert">{message}</p>}<fieldset><legend>Ödəniş</legend><label><input type="radio" name="payment" defaultChecked/> Çatdırılmada nağd / kartla</label><p>Onlayn ödəniş hələ aktiv deyil.</p></fieldset><button className="primary" disabled={!quote || quoteState === "loading" || submitting}>{submitting ? "Sorğu göndərilir…" : <>Sorğunu təsdiqlə <ArrowRight size={17}/></>}</button><small>{user ? "Status endirimi yalnız serverdə təsdiqlənmiş hesaba tətbiq edilir." : "Qeydiyyatdan sonra SILVER statusu ilə 2% endirim aktiv olur."}</small></aside></form></section>;

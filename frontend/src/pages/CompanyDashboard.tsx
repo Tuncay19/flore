@@ -25,6 +25,27 @@ type Product = {
 
 type Tab = "overview" | "products" | "orders";
 
+type CompanyOrder = {
+  id: number;
+  created_at: string;
+  status: string;
+  customer_name: string;
+  phone: string;
+  address: string;
+  receiver_name: string;
+  receiver_phone: string;
+  payment_method: string;
+  items: { name: string; quantity: number; unit_price: number }[];
+  my_total: number;
+  can_update_status: boolean;
+};
+
+const companyStatuses = [
+  { id: "preparing", label: "Hazırlanır" },
+  { id: "delivering", label: "Yoldadır" },
+  { id: "delivered", label: "Çatdırılıb" },
+];
+
 type ServerProduct = {
   id: number;
   name: string;
@@ -45,6 +66,8 @@ export default function CompanyDashboard() {
   const { t } = useLang();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [orders, setOrders] = useState<CompanyOrder[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
 
@@ -67,6 +90,29 @@ export default function CompanyDashboard() {
       .catch(fail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    const loadOrders = () => api<CompanyOrder[]>("/companies/me/orders", { token })
+      .then((list) => { if (active) setOrders(list); })
+      .catch(() => undefined);
+    if (activeTab === "orders") setOrdersLoading(true);
+    loadOrders().finally(() => { if (active) setOrdersLoading(false); });
+    const timer = activeTab === "orders" ? window.setInterval(loadOrders, 20000) : undefined;
+    return () => { active = false; if (timer) window.clearInterval(timer); };
+  }, [activeTab, token]);
+
+  const changeOrderStatus = async (id: number, status: string) => {
+    try {
+      const updated = await api<CompanyOrder>(`/companies/me/orders/${id}`, {
+        method: "PATCH", token, body: { status },
+      });
+      setOrders((previous) => previous.map((order) => order.id === id ? updated : order));
+    } catch (err) {
+      fail(err);
+    }
+  };
 
   const resetForm = () => {
     setName("");
@@ -183,7 +229,7 @@ export default function CompanyDashboard() {
     <div className="company-dashboard">
       <aside className="company-sidebar">
         <h2>Florè</h2>
-        <p>COMPANY PANEL</p>
+        <p>ŞİRKƏT PANELİ</p>
 
         <button
           className={activeTab === "overview" ? "active" : ""}
@@ -231,7 +277,7 @@ export default function CompanyDashboard() {
               <div className="admin-stat-card">
                 <ShoppingBag />
                 <span>Sifarişlərim</span>
-                <strong>—</strong>
+                <strong>{orders.length}</strong>
               </div>
 
               <div className="admin-stat-card">
@@ -364,13 +410,19 @@ export default function CompanyDashboard() {
         {activeTab === "orders" && (
           <>
             <h1>Sifarişlərim</h1>
-            <section className="user-section">
-              <ShoppingBag size={30} />
-              <p>
-                Məhsullarınıza aid sifarişlər backend qoşulduqdan
-                sonra burada görünəcək.
-              </p>
-            </section>
+            {ordersLoading ? <p className="dashboard-empty">Sifarişlər yüklənir…</p> : orders.length === 0 ? (
+              <section className="user-section"><ShoppingBag size={30} /><p>Məhsullarınıza aid sifariş hələ yoxdur.</p></section>
+            ) : orders.map((order) => (
+              <article className="dashboard-order" key={order.id}>
+                <div className="dashboard-order-heading"><h2>Sifariş №{order.id}</h2><span className={`dashboard-status ${order.status}`}>{companyStatuses.find((item) => item.id === order.status)?.label ?? order.status}</span></div>
+                <ul>{order.items.map((item, index) => <li key={`${item.name}-${index}`}><span>{item.quantity}× {item.name}</span><b>{(item.unit_price * item.quantity).toFixed(2)} AZN</b></li>)}</ul>
+                <p className="dashboard-order-meta">{new Date(order.created_at).toLocaleString("az-AZ", { dateStyle: "medium", timeStyle: "short" })} · {order.customer_name} · {order.address}</p>
+                <p className="dashboard-order-meta">Alıcı: {order.receiver_name} · {order.payment_method === "card" ? "Kartla ödəniş" : "Nağd ödəniş"}</p>
+                <div className="dashboard-order-footer"><strong>Məhsullarınızın məbləği: {order.my_total.toFixed(2)} AZN</strong>
+                  {order.can_update_status ? <label>Sifarişin vəziyyəti<select value={order.status} onChange={(event) => changeOrderStatus(order.id, event.target.value)}>{!companyStatuses.some((item) => item.id === order.status) && <option value={order.status} disabled>{order.status === "request" ? "Sorğu qəbul edildi" : order.status === "new" ? "Qəbul edildi" : order.status}</option>}{companyStatuses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : <small>Bu sifarişdə başqa şirkətlərin məhsulları da var; vəziyyəti admin yeniləyir.</small>}
+                </div>
+              </article>
+            ))}
           </>
         )}
       </main>

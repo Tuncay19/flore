@@ -1344,3 +1344,269 @@
     grid-column: 1;
   }
 }
+
+/* Florè panel vizual dili: eyni kağız, şərab və gül tozu tonları; daha sakit idarəetmə səthi. */
+.dash-scope {
+  --dashboard-paper: var(--paper, #fffdfa);
+  --dashboard-line: var(--line, rgba(36, 24, 29, .14));
+  min-height: 100vh;
+  background: var(--mist, #fbf7f2);
+  color: var(--ink, #24181d);
+  font-family: var(--sans, "DM Sans", sans-serif);
+}
+.dash-scope .admin-dashboard,
+.dash-scope .company-dashboard {
+  min-height: 100vh;
+  background: var(--mist, #fbf7f2);
+  color: var(--ink, #24181d);
+}
+.dash-scope .admin-sidebar,
+.dash-scope .company-sidebar {
+  position: sticky;
+  top: 0;
+  box-sizing: border-box;
+  width: 272px;
+  height: 100vh;
+  min-height: 100vh;
+  flex: 0 0 272px;
+  padding: 32px 20px 24px;
+  gap: 10px;
+  background: linear-gradient(180deg, #f5e7e4 0%, #fbf7f2 78%);
+  border-right: 1px solid var(--dashboard-line);
+}
+.dash-scope .admin-brand { margin: 0 0 27px; padding: 2px 9px 20px; border-bottom: 1px solid var(--dashboard-line); }
+.dash-scope .admin-brand h2,
+.dash-scope .company-sidebar > h2 {
+  color: var(--wine, #650130);
+  font: 500 48px/1 var(--serif, "Playfair Display", Georgia, serif);
+  letter-spacing: -.05em;
+}
+.dash-scope .admin-brand span,
+.dash-scope .company-sidebar > p {
+  margin: 8px 0 0;
+  color: #80646d;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .2em;
+}
+.dash-scope .admin-sidebar nav { gap: 6px; }
+.dash-scope .admin-sidebar nav button,
+.dash-scope .company-sidebar > button {
+  min-height: 46px;
+  padding: 0 13px;
+  border-radius: 12px;
+  color: #59404a;
+  font-size: 13px;
+  font-weight: 550;
+  transition: background .18s ease, color .18s ease, transform .18s ease;
+}
+.dash-scope .admin-sidebar nav button:hover,
+.dash-scope .company-sidebar > button:hover { background: rgba(101, 1, 48, .08); color: var(--wine); transform: translateX(2px); }
+.dash-scope .admin-sidebar nav button.active,
+.dash-scope .company-sidebar > button.active { background: var(--wine); color: #fff; box-shadow: 0 8px 20px rgba(101, 1, 48, .15); }
+.dash-scope .admin-sidebar .admin-logout,
+.dash-scope .company-sidebar > button:last-child { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--dashboard-line); border-radius: 0 0 12px 12px; }
+.dash-scope .admin-main,
+.dash-scope .company-content {
+  box-sizing: border-box;
+  width: min(100% - 272px, 1500px);
+  min-width: 0;
+  padding: clamp(28px, 4vw, 58px) clamp(24px, 5vw, 76px);
+}
+.dash-scope .admin-main header,
+.dash-scope .company-content > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  min-height: 54px;
+  margin: 0 0 36px;
+  padding: 0 0 18px;
+  border-bottom: 1px solid var(--dashboard-line);
+  color: #80646d;
+  font: 500 17px/1.3 var(--sans, "DM Sans", sans-serif);
+}
+.dash-scope .admin-main .admin-page-content { margin: 0; padding: 0; border: 0; background: transparent; }
+.dash-scope .admin-main .admin-page-content > h1,
+.dash-scope .company-content > h1,
+.dash-scope .company-content > div > h1 {
+  margin: 5px 0 26px;
+  color: var(--wine, #650130);
+  font: 500 clamp(38px, 4.6vw, 58px)/1.05 var(--serif, "Playfair Display", Georgia, serif);
+  letter-spacing: -.035em;
+}
+.dash-scope .admin-eyebrow { margin: 0 0 9px; color: #98707e; font-size: 10px; letter-spacing: .2em; }
+.dash-scope .admin-stats { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 14px; margin: 24px 0 34px; }
+.dash-scope .admin-stat-card {
+  min-height: 148px;
+  box-sizing: border-box;
+  padding: 21px;
+  gap: 10px;
+  border: 1px solid var(--dashboard-line);
+  border-radius: 17px;
+  background: var(--dashboard-paper);
+  box-shadow: 0 10px 30px rgba(71, 36, 50, .045);
+}
+.dash-scope .admin-stat-card svg { width: 21px; height: 21px; }
+.dash-scope .admin-stat-card span { color: #80646d; font-size: 12px; }
+.dash-scope .admin-stat-card strong { color: var(--wine); font: 500 clamp(28px, 3vw, 38px)/1 var(--serif, "Playfair Display", Georgia, serif); overflow-wrap: anywhere; }
+.dash-scope .company-applications { margin-top: 25px; }
+.dash-scope .company-applications > h2 {
+  margin: 30px 0 16px;
+  color: var(--ink);
+  font: 500 29px/1.1 var(--serif, "Playfair Display", Georgia, serif);
+}
+.dash-scope .company-application,
+.dash-scope .admin-page-content > p:not(.admin-eyebrow) {
+  box-sizing: border-box;
+  margin: 10px 0;
+  padding: 19px 21px;
+  border: 1px solid var(--dashboard-line);
+  border-radius: 15px;
+  background: var(--dashboard-paper);
+  box-shadow: 0 8px 24px rgba(71, 36, 50, .035);
+}
+.dash-scope .company-application h3 { font: 500 22px/1.2 var(--serif, "Playfair Display", Georgia, serif); }
+.dash-scope .company-application p { color: #80646d; line-height: 1.5; }
+.dash-scope .admin-order-card { align-items: flex-start; }
+.dash-scope .dashboard-order-control,
+.dash-scope .dashboard-order-footer label { display: grid; gap: 7px; color: #80646d; font-size: 11px; font-weight: 650; }
+.dash-scope .dashboard-order-control select,
+.dash-scope .dashboard-order-footer select {
+  min-width: 178px;
+  min-height: 39px;
+  padding: 0 34px 0 12px;
+  border: 1px solid var(--dashboard-line);
+  border-radius: 10px;
+  background: var(--dashboard-paper);
+  color: var(--ink);
+  font: 500 12px var(--sans, sans-serif);
+}
+.dash-scope .company-add-button,
+.dash-scope .company-product-form button,
+.dash-scope .admin-company-button,
+.dash-scope .company-applications > button {
+  min-height: 44px;
+  padding: 0 17px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--wine);
+  color: #fff;
+  font-weight: 600;
+  transition: transform .18s ease, box-shadow .18s ease;
+}
+.dash-scope .company-add-button:hover,
+.dash-scope .company-product-form button:hover,
+.dash-scope .company-applications > button:hover { transform: translateY(-1px); box-shadow: 0 9px 20px rgba(101, 1, 48, .18); }
+.dash-scope .company-product-form,
+.dash-scope .company-product-card,
+.dash-scope .dashboard-order {
+  border: 1px solid var(--dashboard-line);
+  border-radius: 17px;
+  background: var(--dashboard-paper);
+  box-shadow: 0 10px 28px rgba(71, 36, 50, .045);
+}
+.dash-scope .company-product-form { padding: 24px; }
+.dash-scope .company-product-card { overflow: hidden; }
+.dash-scope .company-product-card > img { width: 100px; height: 100px; object-fit: cover; border-radius: 12px; }
+.dash-scope .company-product-card h3 { color: var(--ink); font: 500 23px var(--serif, "Playfair Display", Georgia, serif); }
+.dash-scope .company-product-card p { color: #80646d; }
+.dash-scope .company-product-card strong { color: var(--wine); }
+.dash-scope .dashboard-order { margin: 14px 0; padding: 23px; }
+.dash-scope .dashboard-order-heading,
+.dash-scope .dashboard-order-footer { display: flex; justify-content: space-between; align-items: center; gap: 18px; }
+.dash-scope .dashboard-order-heading h2 { margin: 0; color: var(--wine); font: 500 27px var(--serif, "Playfair Display", Georgia, serif); }
+.dash-scope .dashboard-order ul { margin: 20px 0 14px; padding: 0; list-style: none; }
+.dash-scope .dashboard-order li { display: flex; justify-content: space-between; gap: 18px; padding: 11px 0; border-bottom: 1px solid var(--dashboard-line); font-size: 13px; }
+.dash-scope .dashboard-order li b { white-space: nowrap; color: var(--wine); }
+.dash-scope .dashboard-order-meta { color: #80646d; font-size: 12px; line-height: 1.6; }
+.dash-scope .dashboard-order-footer { margin-top: 17px; padding-top: 16px; border-top: 1px solid var(--dashboard-line); }
+.dash-scope .dashboard-order-footer > strong { color: var(--wine); }
+.dash-scope .dashboard-status { display: inline-flex; align-items: center; min-height: 28px; padding: 0 11px; border-radius: 999px; background: #f5e8ea; color: #713c51; font-size: 11px; font-weight: 700; }
+.dash-scope .dashboard-status.delivered { background: #e5f1e9; color: #316649; }
+.dash-scope .dashboard-status.cancelled { background: #f9e4e1; color: #9a433c; }
+.dash-scope .dashboard-empty { padding: 22px; border: 1px dashed var(--dashboard-line); border-radius: 15px; color: #80646d; }
+.dash-scope .panel-theme-toggle {
+  position: fixed;
+  z-index: 50;
+  top: 18px;
+  right: 20px;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border: 1px solid var(--dashboard-line);
+  border-radius: 50%;
+  background: var(--dashboard-paper);
+  color: var(--wine);
+  box-shadow: 0 6px 20px rgba(40, 18, 28, .1);
+  cursor: pointer;
+}
+.dash-scope .company-register-page { background: var(--mist); }
+.dash-scope .company-register-card { border-radius: 22px; background: var(--dashboard-paper); }
+
+:root[data-theme="dark"] .dash-scope {
+  --ink: #f0e5ea;
+  --wine: #cc7e9b;
+  --blush: #2b2029;
+  --mist: #171219;
+  --paper: #241c25;
+  --dashboard-paper: #241c25;
+  --dashboard-line: rgba(240, 229, 234, .14);
+  background: #171219;
+  color: #f0e5ea;
+}
+:root[data-theme="dark"] .dash-scope .admin-sidebar,
+:root[data-theme="dark"] .dash-scope .company-sidebar { background: linear-gradient(180deg, #2a1e28, #1b151d); }
+:root[data-theme="dark"] .dash-scope .admin-sidebar nav button,
+:root[data-theme="dark"] .dash-scope .company-sidebar > button { color: #e4cbd5; }
+:root[data-theme="dark"] .dash-scope .admin-sidebar nav button.active,
+:root[data-theme="dark"] .dash-scope .company-sidebar > button.active { background: #7e3151; color: #fff; }
+:root[data-theme="dark"] .dash-scope .admin-main header,
+:root[data-theme="dark"] .dash-scope .company-content > header,
+:root[data-theme="dark"] .dash-scope .company-application p,
+:root[data-theme="dark"] .dash-scope .company-product-card p,
+:root[data-theme="dark"] .dash-scope .dashboard-order-meta { color: #cbb4bf; }
+:root[data-theme="dark"] .dash-scope .admin-stat-card span,
+:root[data-theme="dark"] .dash-scope .company-applications > h2 { color: #eadde3; }
+:root[data-theme="dark"] .dash-scope .company-register-page { background: #171219; }
+
+@media (max-width: 900px) {
+  .dash-scope .admin-sidebar,
+  .dash-scope .company-sidebar { width: 230px; flex-basis: 230px; padding-inline: 15px; }
+  .dash-scope .admin-main,
+  .dash-scope .company-content { width: calc(100% - 230px); padding: 30px 25px; }
+}
+@media (max-width: 760px) {
+  .dash-scope .admin-dashboard,
+  .dash-scope .company-dashboard { display: block; }
+  .dash-scope .admin-sidebar,
+  .dash-scope .company-sidebar { position: relative; width: 100%; height: auto; min-height: 0; padding: 16px 18px; border-right: 0; border-bottom: 1px solid var(--dashboard-line); }
+  .dash-scope .admin-brand { display: flex; align-items: baseline; justify-content: space-between; margin: 0; padding: 0 54px 12px 0; border-bottom: 0; }
+  .dash-scope .admin-brand h2,
+  .dash-scope .company-sidebar > h2 { margin: 0; font-size: 38px; }
+  .dash-scope .admin-brand span,
+  .dash-scope .company-sidebar > p { margin: 0; }
+  .dash-scope .admin-sidebar nav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 5px 0 1px; }
+  .dash-scope .admin-sidebar nav button,
+  .dash-scope .company-sidebar > button { flex: 0 0 auto; min-height: 40px; padding: 0 12px; white-space: nowrap; font-size: 12px; }
+  .dash-scope .admin-sidebar .admin-logout,
+  .dash-scope .company-sidebar > button:last-child { margin: 8px 0 0; padding-top: 8px; border-top: 0; }
+  .dash-scope .admin-main,
+  .dash-scope .company-content { width: 100%; padding: 24px 18px 40px; }
+  .dash-scope .admin-main header,
+  .dash-scope .company-content > header { margin-bottom: 24px; padding-right: 46px; font-size: 14px; }
+  .dash-scope .admin-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+  .dash-scope .admin-stat-card { min-height: 125px; padding: 16px; }
+  .dash-scope .company-application { flex-direction: column; align-items: stretch; }
+  .dash-scope .dashboard-order-heading,
+  .dash-scope .dashboard-order-footer { align-items: flex-start; flex-direction: column; }
+  .dash-scope .dashboard-order-footer select { width: 100%; }
+  .dash-scope .panel-theme-toggle { top: 14px; right: 14px; width: 38px; height: 38px; }
+}
+@media (max-width: 420px) {
+  .dash-scope .admin-stats { grid-template-columns: 1fr 1fr; }
+  .dash-scope .admin-stat-card strong { font-size: 26px; }
+  .dash-scope .dashboard-order { padding: 17px; }
+  .dash-scope .company-product-card > img { width: 76px; height: 76px; }
+}

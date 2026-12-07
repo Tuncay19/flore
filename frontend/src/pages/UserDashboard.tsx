@@ -32,10 +32,12 @@ const loyaltyLevels = [
 
 export default function UserDashboard({
   onBack,
+  initialTab = "overview",
 }: {
   onBack: () => void;
+  initialTab?: Tab;
 }) {
-  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
 
   const { user, token, logout, updateUser } = useAuth();
   const { t } = useLang();
