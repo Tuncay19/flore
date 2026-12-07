@@ -83,7 +83,7 @@ export default function CompanyRegister({
       <div className="company-register-card">
         <Building2 size={35} />
 
-        <p className="admin-eyebrow">FLORÈ PARTNER</p>
+        <p className="admin-eyebrow">FLORÈ TƏRƏFDAŞI</p>
         <h1>Şirkət qeydiyyatı</h1>
 
         <p>
@@ -108,7 +108,7 @@ export default function CompanyRegister({
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="company@example.com"
+              placeholder="sirket@numune.az"
               required
             />
           </label>
