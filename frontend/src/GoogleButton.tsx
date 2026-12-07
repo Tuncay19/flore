@@ -3,6 +3,7 @@ import { api, type TokenOut } from "./api";
 import { errorMessage, useLang } from "./i18n";
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
+export const googleLoginAvailable = Boolean(CLIENT_ID?.trim());
 
 declare global {
   interface Window {

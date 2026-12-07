@@ -1,7 +1,7 @@
 import { createContext, FormEvent, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, X } from "lucide-react";
 import { api, type TokenOut, type User } from "./api";
-import GoogleLoginButton, { googleLoginAvailable } from "./GoogleLoginButton";
+import GoogleButton, { googleLoginAvailable } from "./GoogleButton";
 
 type AuthState = {
   user: User | null;
@@ -254,7 +254,7 @@ export function AuthModal({ open, close, onSession }: Props) {
 
           {message && <p className={`auth-message ${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>{message.tone === "success" && <Check size={16} />}{message.text}</p>}
 
-          {googleLoginAvailable ? <><div className="auth-or"><span>və ya</span></div><GoogleLoginButton onSuccess={(session) => { onSession(session); requestClose(); }} onError={(text) => setMessage({ tone: "error", text })} /></> : <p className="auth-google-note">Google ilə giriş hazırda əlçatan deyil.</p>}
+          {googleLoginAvailable ? <><div className="auth-or"><span>və ya</span></div><GoogleButton onSuccess={(session) => { onSession(session); requestClose(); }} onError={(text) => setMessage({ tone: "error", text })} /></> : <p className="auth-google-note">Google ilə giriş hazırda əlçatan deyil.</p>}
         </div>
         <aside className="auth-floral" aria-hidden="true">
           <img src="/images/flowers/pion.jpeg" alt="" />
