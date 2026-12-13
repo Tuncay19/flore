@@ -1819,13 +1819,20 @@
 .dash-scope .user-profile-actions { display: flex; align-items: center; gap: 11px; grid-column: 1/-1; margin-top: 4px; }
 .dash-scope .user-profile-actions .user-primary-button { min-height: 40px; }
 .dash-scope .user-profile-actions .user-cancel-edit { min-height: 38px; padding: 0 14px; }
-.dash-scope .user-dashboard--guest { min-height: 100dvh; display: grid; place-items: center; padding: 28px; background: radial-gradient(ellipse at 82% 18%, rgba(236, 211, 214, .55), transparent 33%), var(--user-bg); }
-.dash-scope .user-guest-card { position: relative; width: min(540px, 100%); padding: clamp(27px, 6vw, 55px); border: 1px solid var(--user-line); border-radius: 21px; background: var(--user-card); box-shadow: 0 25px 75px rgba(52, 19, 34, .09); }
+.dash-scope .user-dashboard.user-dashboard--guest { min-height: clamp(500px, calc(100dvh - 112px), 760px); grid-template-columns: minmax(0, 1fr); display: grid; place-items: center; padding: clamp(22px, 5vw, 64px); background: radial-gradient(ellipse at 82% 18%, rgba(236, 211, 214, .55), transparent 33%), var(--user-bg); }
+.dash-scope .user-guest-card { position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; width: min(1040px, 100%); min-height: 440px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; padding: clamp(30px, 6vw, 68px); border: 1px solid var(--user-line); border-radius: 26px; background: var(--user-card); box-shadow: 0 25px 75px rgba(52, 19, 34, .09); }
+.dash-scope .user-guest-card::after { position: absolute; z-index: 0; inset: 0 0 0 auto; width: 43%; content: ""; border-radius: 0 25px 25px 0; background: linear-gradient(90deg, var(--user-card) 0%, rgba(255, 253, 250, .82) 17%, rgba(255, 253, 250, .10) 58%), url("/images/flowers/pion.jpeg") center 46% / cover no-repeat; }
+.dash-scope .user-guest-card > * { position: relative; z-index: 1; }
 .dash-scope .user-guest-card .user-back-link { padding: 0 14px; }
-.dash-scope .user-guest-flower { width: 56px; height: 56px; display: grid; place-items: center; margin: 34px 0 18px; border-radius: 50%; background: #f7e8e7; color: var(--user-wine); }
-.dash-scope .user-guest-card h1 { margin: 10px 0; color: var(--user-wine); font: 500 clamp(45px, 9vw, 66px)/.9 var(--serif, Georgia, serif); letter-spacing: -.06em; }
+.dash-scope .user-guest-flower { width: 56px; height: 56px; display: grid; place-items: center; margin: 27px 0 16px; border-radius: 50%; background: #f7e8e7; color: var(--user-wine); }
+.dash-scope .user-guest-card h1 { max-width: 58%; margin: 10px 0; color: var(--user-wine); font: 500 clamp(52px, 7vw, 76px)/.9 var(--serif, Georgia, serif); letter-spacing: -.06em; }
 .dash-scope .user-guest-card h1 em { color: #b76778; font-weight: 500; }
-.dash-scope .user-guest-card > p:not(.user-eyebrow) { max-width: 400px; margin: 17px 0 23px; color: var(--user-muted); font-size: 12px; line-height: 1.75; }
+.dash-scope .user-guest-card > p:not(.user-eyebrow) { max-width: min(420px, 58%); margin: 17px 0 23px; color: var(--user-muted); font-size: 13px; line-height: 1.75; }
+.dash-scope .user-guest-card .user-back-link,
+.dash-scope .user-guest-card .user-eyebrow,
+.dash-scope .user-guest-card h1,
+.dash-scope .user-guest-card > p:not(.user-eyebrow),
+.dash-scope .user-guest-card .user-primary-button { max-width: 58%; }
 .dash-scope .user-dashboard button:focus-visible { outline: 3px solid #d5a6b3; outline-offset: 3px; }
 :root[data-theme="dark"] .dash-scope .user-dashboard { --user-bg: #171219; --user-card: #211921; --user-ink: #f3e7ed; --user-wine: #f2a7c6; --user-line: rgba(243, 231, 237, .15); --user-muted: #c9aebb; }
 :root[data-theme="dark"] .dash-scope .user-welcome { border-color: rgba(242, 167, 198, .16); background: linear-gradient(120deg, #30202d, #2b2026 60%, #262026); }
@@ -1841,6 +1848,7 @@
 :root[data-theme="dark"] .dash-scope .user-order-status.cancelled,:root[data-theme="dark"] .dash-scope .user-order-status.refunded { background: #3a2426; color: #efb3ae; }
 :root[data-theme="dark"] .dash-scope .user-profile-form input,:root[data-theme="dark"] .dash-scope .user-profile-form textarea { color-scheme: dark; }
 :root[data-theme="dark"] .dash-scope .user-guest-card { box-shadow: 0 25px 75px rgba(0,0,0,.22); }
+:root[data-theme="dark"] .dash-scope .user-guest-card::after { background-image: linear-gradient(90deg, #211921 0%, rgba(33, 25, 33, .82) 17%, rgba(33, 25, 33, .12) 58%), url("/images/flowers/pion.jpeg"); }
 @media (max-width: 1080px) {
   .dash-scope .user-dashboard { grid-template-columns: 230px minmax(0,1fr); }
   .dash-scope .user-content { padding-right: 30px; padding-left: 30px; }
@@ -1881,6 +1889,16 @@
   .dash-scope .user-profile-details,.dash-scope .user-profile-form { grid-template-columns: 1fr; }
   .dash-scope .user-profile-form > label:nth-child(4) { grid-column: auto; }
   .dash-scope .user-order-heading,.dash-scope .user-order-footer { align-items: flex-start; flex-direction: column; }
+}
+@media (max-width: 650px) {
+  .dash-scope .user-dashboard.user-dashboard--guest { min-height: clamp(470px, calc(100dvh - 110px), 690px); padding: 18px 15px; }
+  .dash-scope .user-guest-card { min-height: 420px; padding: 27px 24px; border-radius: 21px; }
+  .dash-scope .user-guest-card::after { inset: 0; width: 100%; border-radius: 20px; opacity: .25; background-image: linear-gradient(90deg, var(--user-card) 0%, rgba(255, 253, 250, .84) 44%, rgba(255, 253, 250, .38) 100%), url("/images/flowers/pion.jpeg"); }
+  .dash-scope .user-guest-card h1,
+  .dash-scope .user-guest-card > p:not(.user-eyebrow),
+  .dash-scope .user-guest-card .user-back-link,
+  .dash-scope .user-guest-card .user-eyebrow,
+  .dash-scope .user-guest-card .user-primary-button { max-width: 100%; }
 }
 @media (max-width: 420px) {
   .dash-scope .user-sidebar { padding: 13px 14px 9px; }
