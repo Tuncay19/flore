@@ -113,6 +113,7 @@ export default function App() {
   const accountRole = user?.role?.toLowerCase();
   if (user?.is_admin || accountRole === "admin") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><AdminDashboard /></div>;
   if (accountRole === "company") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyDashboard /></div>;
+  if (view === "dashboard" && user) return <div className="dash-scope"><UserDashboard onBack={() => go("home")} initialTab={dashboardTab} /></div>;
   if (companyRegisterOpen) return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyRegister onBack={() => setCompanyRegisterOpen(false)} /></div>;
 
   return <div className="app-shell">
@@ -131,7 +132,7 @@ export default function App() {
       {view === "favorites" && <Favorites favorites={favorites} change={change} toggleFavorite={toggleFavorite} go={go} />}
       {view === "loyalty" && <LoyaltyPage user={user} openAuth={openAuth} />}
       {view === "account" && <AccountPage user={user} openAuth={openAuth} go={go} />}
-      {view === "dashboard" && <UserDashboard onBack={() => go("home")} initialTab={dashboardTab} />}
+      {view === "dashboard" && <div className="dash-scope"><UserDashboard onBack={() => go("home")} initialTab={dashboardTab} /></div>}
       {view === "checkout" && <Checkout cart={cart} total={total} change={change} go={go} user={user} bouquetPlan={bouquetPlan} complete={(order) => { setCart([]); setBouquetPlan(null); notify(`Sorğu #${order.id} qeydə alındı.`); if (user) { setDashboardTab("orders"); go("dashboard"); } else go("home"); }} />}
     </main>
     {view === "catalog" && cart.length > 0 && <button className="catalog-studio-float" onClick={() => go("studio")}><Sparkles size={18}/><span>AI Buket Studiyası</span><b>{count} gül</b><ArrowRight size={17}/></button>}
