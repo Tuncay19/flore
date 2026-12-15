@@ -1,0 +1,9 @@
+/* Məhsul kartında mağaza (şirkət) adı */
+.store-name {
+  display: block;
+  margin: 3px 0 7px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--muted, #73515f);
+}

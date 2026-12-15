@@ -1,0 +1,10 @@
+/* Məhsul kartında mağaza (satıcı) adı */
+.store-name {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--wine);
+  opacity: 0.85;
+}
