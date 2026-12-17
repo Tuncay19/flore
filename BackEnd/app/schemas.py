@@ -1,7 +1,14 @@
+from datetime import timezone
 from datetime import datetime
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator, model_validator
+
+# Bazada vaxt UTC saxlanılır, amma SQLite saat qurşağını itirir. "Z"/+00:00 olmasa brauzer
+# onu yerli vaxt sayır və Bakıda 4 saat geri göstərir.
+UtcDatetime = Annotated[
+    datetime, AfterValidator(lambda v: v if v.tzinfo else v.replace(tzinfo=timezone.utc))
+]
 
 
 class RegisterIn(BaseModel):
@@ -33,7 +40,7 @@ class UserOut(BaseModel):
     loyalty_level: str = "silver"
     is_admin: bool
     role: str = "user"
-    created_at: datetime
+    created_at: UtcDatetime
     model_config = {"from_attributes": True}
 
     @model_validator(mode="after")
@@ -119,7 +126,7 @@ class OrderOut(BaseModel):
     payment_method: str
     address: str
     receiver_name: str
-    created_at: datetime
+    created_at: UtcDatetime
     items: list[OrderItemOut]
     model_config = {"from_attributes": True}
 
@@ -195,7 +202,7 @@ class OrderRequestOut(BaseModel):
     discount_minor: int
     total_minor: int
     loyalty_level: str | None
-    created_at: datetime
+    created_at: UtcDatetime
     model_config = {"from_attributes": True}
 
 
@@ -238,8 +245,8 @@ class BouquetPlanOut(BaseModel):
     latest_instruction: str | None
     preview_url: str | None
     provider_status: str
-    created_at: datetime
-    updated_at: datetime
+    created_at: UtcDatetime
+    updated_at: UtcDatetime
 
 
 class BouquetPreviewOut(BaseModel):
@@ -251,7 +258,7 @@ class BouquetPreviewOut(BaseModel):
 class BouquetPlanVersionOut(BaseModel):
     id: int
     reason: str
-    created_at: datetime
+    created_at: UtcDatetime
     preview_url: str | None
     style: BouquetStyle
     shape: BouquetShape
@@ -262,7 +269,7 @@ class LoyaltyEventOut(BaseModel):
     previous_level: str | None
     new_level: str
     reason: str
-    created_at: datetime
+    created_at: UtcDatetime
     model_config = {"from_attributes": True}
 
 
@@ -284,7 +291,7 @@ class RecipientIn(BaseModel):
 
 class RecipientOut(RecipientIn):
     id: int
-    created_at: datetime
+    created_at: UtcDatetime
     model_config = {"from_attributes": True}
 
 
@@ -298,7 +305,7 @@ class OccasionIn(BaseModel):
 
 class OccasionOut(OccasionIn):
     id: int
-    created_at: datetime
+    created_at: UtcDatetime
     model_config = {"from_attributes": True}
 
 
@@ -317,7 +324,7 @@ class DecorInquiryIn(BaseModel):
 class DecorInquiryOut(BaseModel):
     id: int
     status: str
-    created_at: datetime
+    created_at: UtcDatetime
     model_config = {"from_attributes": True}
 
 
@@ -387,8 +394,8 @@ class CompanyOut(BaseModel):
     sector: str
     status: Literal["pending", "approved", "rejected"]
     document_name: str
-    created_at: datetime
-    reviewed_at: datetime | None
+    created_at: UtcDatetime
+    reviewed_at: UtcDatetime | None
 
 
 class CompanyStatusIn(BaseModel):
@@ -435,7 +442,7 @@ class AdminUserOut(BaseModel):
     email: EmailStr
     role: str
     loyalty_level: str
-    created_at: datetime
+    created_at: UtcDatetime
 
 
 class AdminOrderOut(BaseModel):
@@ -449,7 +456,7 @@ class AdminOrderOut(BaseModel):
     user_id: int | None
     total: float
     status: str
-    created_at: datetime
+    created_at: UtcDatetime
     items: list[OrderItemOut]
 
 
@@ -459,7 +466,7 @@ class CompanyOrderStatusIn(BaseModel):
 
 class CompanyOrderOut(BaseModel):
     id: int
-    created_at: datetime
+    created_at: UtcDatetime
     status: str
     customer_name: str
     phone: str
@@ -470,6 +477,30 @@ class CompanyOrderOut(BaseModel):
     items: list[OrderItemOut]
     my_total: float
     can_update_status: bool
+
+
+class TopProductOut(BaseModel):
+    name: str
+    quantity: int
+    revenue: float
+
+
+class SaleOut(BaseModel):
+    order_id: int
+    created_at: UtcDatetime
+    status: str
+    name: str
+    quantity: int
+    unit_price: float
+    line_total: float
+
+
+class CompanyStatsOut(BaseModel):
+    revenue_total: float
+    sold_quantity: int
+    orders_total: int
+    top_product: TopProductOut | None
+    sales: list[SaleOut]
 
 
 class MessageOut(BaseModel):

@@ -77,10 +77,12 @@ def next_loyalty_level(spend_minor: int, registered: bool) -> LoyaltyLevel | Non
     return next((level for level in LOYALTY_LEVELS if level.minimum_minor > floor), None)
 
 
-def calculate_quote(items: list[tuple[int, int]], delivery_zone: str, *, spend_minor: int = 0, registered: bool = False) -> dict[str, object]:
+def calculate_quote(items: list[tuple[int, int]], delivery_zone: str, *, spend_minor: int = 0, registered: bool = False, extra_products: dict[int, tuple[str, int]] | None = None) -> dict[str, object]:
+    # extra_products: təsdiqlənmiş şirkətlərin məhsulları {id: (ad, qiymət qəpiklə)}. Saytın öz gülləri CATALOG-dadır.
+    extra = extra_products or {}
     quantities: dict[int, int] = {}
     for product_id, quantity in items:
-        if product_id not in CATALOG_BY_ID:
+        if product_id not in CATALOG_BY_ID and product_id not in extra:
             raise ValueError("Məhsul tapılmadı")
         quantities[product_id] = quantities.get(product_id, 0) + quantity
         if not 1 <= quantities[product_id] <= 99:
@@ -90,10 +92,14 @@ def calculate_quote(items: list[tuple[int, int]], delivery_zone: str, *, spend_m
     lines: list[dict[str, object]] = []
     subtotal_minor = 0
     for product_id, quantity in quantities.items():
-        flower = CATALOG_BY_ID[product_id]
-        line_total_minor = flower.price_minor * quantity
+        if product_id in CATALOG_BY_ID:
+            flower = CATALOG_BY_ID[product_id]
+            name, unit_minor = flower.name, flower.price_minor
+        else:  # şirkət məhsulu: qiymət bazadan gəlir, brauzerdən yox
+            name, unit_minor = extra[product_id]
+        line_total_minor = unit_minor * quantity
         subtotal_minor += line_total_minor
-        lines.append({"product_id": flower.id, "name": flower.name, "quantity": quantity, "unit_price_minor": flower.price_minor, "line_total_minor": line_total_minor})
+        lines.append({"product_id": product_id, "name": name, "quantity": quantity, "unit_price_minor": unit_minor, "line_total_minor": line_total_minor})
     level = loyalty_for(spend_minor, registered)
     discount_percent = level.discount_percent if level else 0
     discount_minor = subtotal_minor * discount_percent // 100

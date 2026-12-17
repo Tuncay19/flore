@@ -322,6 +322,46 @@ def my_company_orders(company: models.Company = Depends(require_company), db: Se
     return [_company_order_out(o, owner, company) for o in orders]
 
 
+# Ləğv və ya geri qaytarılmış sifariş satış sayılmır (admin panelindəki gəlirlə eyni məntiq)
+NOT_SOLD = ("cancelled", "refunded")
+
+
+@router.get("/me/stats", response_model=schemas.CompanyStatsOut)
+def my_company_stats(company: models.Company = Depends(require_company), db: Session = Depends(get_db)):
+    """Gəlir, ən çox satılan məhsul və satış tarixçəsi. Gəlir endirimdən əvvəlki qiymətlə hesablanır."""
+    rows = db.execute(
+        select(models.Order, models.OrderItem)
+        .join(models.OrderItem, models.OrderItem.order_id == models.Order.id)
+        .join(models.Product, models.Product.id == models.OrderItem.product_id)
+        .where(models.Product.company_id == company.id, models.Order.status.not_in(NOT_SOLD))
+        .order_by(models.Order.id.desc(), models.OrderItem.id)
+    ).all()
+
+    by_product: dict[int, dict] = {}
+    sales: list[schemas.SaleOut] = []
+    for order, item in rows:
+        line = round(item.unit_price * item.quantity, 2)
+        row = by_product.setdefault(item.product_id, {"name": item.name, "quantity": 0, "revenue": 0.0})
+        row["quantity"] += item.quantity
+        row["revenue"] += line
+        sales.append(
+            schemas.SaleOut(
+                order_id=order.id, created_at=order.created_at, status=order.status, name=item.name,
+                quantity=item.quantity, unit_price=item.unit_price, line_total=line,
+            )
+        )
+
+    # Say bərabərdirsə, daha çox gəlir gətirən seçilir
+    top = max(by_product.values(), key=lambda r: (r["quantity"], r["revenue"]), default=None)
+    return schemas.CompanyStatsOut(
+        revenue_total=round(sum(s.line_total for s in sales), 2),
+        sold_quantity=sum(s.quantity for s in sales),
+        orders_total=len({s.order_id for s in sales}),
+        top_product=schemas.TopProductOut(**{**top, "revenue": round(top["revenue"], 2)}) if top else None,
+        sales=sales[:200],
+    )
+
+
 @router.patch("/me/orders/{order_id}", response_model=schemas.CompanyOrderOut)
 def update_company_order(
     order_id: int,

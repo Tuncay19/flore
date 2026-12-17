@@ -22,7 +22,7 @@ from .database import Base, SessionLocal, engine, get_db
 from .deps import get_current_user, get_optional_user
 from .pricing import CATALOG, CATALOG_BY_ID, LOYALTY_LEVELS, calculate_quote, loyalty_for, next_loyalty_level
 from .migrate import ensure_columns
-from .routers import admin, cart, catalog as catalog_router, companies, favorites, orders
+from .routers import admin, cart, catalog as catalog_router, companies, favorites, orders, stores
 from .security import create_access_token, hash_password, verify_password
 from .seed import seed_admin, seed_loyalty_tiers, seed_products
 
@@ -112,6 +112,8 @@ app.include_router(orders.router)
 app.include_router(cart.router)
 app.include_router(companies.router)
 app.include_router(catalog_router.router)
+app.include_router(stores.router)
+app.include_router(stores.admin_router)
 app.include_router(admin.router)
 
 companies.PRODUCT_IMG_DIR.mkdir(parents=True, exist_ok=True)
@@ -229,6 +231,19 @@ def _completed_spend_minor(user_id: int, db: Session) -> int:
     )) or 0)
 
 
+def _company_products(product_ids: list[int], db: Session) -> dict[int, tuple[str, int]]:
+    """Təsdiqlənmiş şirkətlərin məhsulları: {id: (ad, qiymət qəpiklə)}. Saytın öz gülləri burada axtarılmır."""
+    wanted = {pid for pid in product_ids if pid not in CATALOG_BY_ID}
+    if not wanted:
+        return {}
+    rows = db.scalars(
+        select(models.Product)
+        .join(models.Company, models.Company.id == models.Product.company_id)
+        .where(models.Product.id.in_(wanted), models.Company.status == "approved")
+    ).all()
+    return {p.id: (p.name, int(round(p.price * 100))) for p in rows}
+
+
 def _quote(data: schemas.QuoteIn, user: models.User | None, db: Session) -> dict[str, object]:
     try:
         return calculate_quote(
@@ -236,6 +251,7 @@ def _quote(data: schemas.QuoteIn, user: models.User | None, db: Session) -> dict
             data.delivery_zone,
             spend_minor=_completed_spend_minor(user.id, db) if user else 0,
             registered=bool(user),
+            extra_products=_company_products([line.product_id for line in data.items], db),
         )
     except ValueError as error:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
