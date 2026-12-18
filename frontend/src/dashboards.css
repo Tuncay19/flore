@@ -1924,3 +1924,9 @@
 @media (prefers-reduced-motion: reduce) {
   .dash-scope .user-dashboard *, .dash-scope .user-dashboard *::before, .dash-scope .user-dashboard *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+.dash-scope .sales-title { margin: 35px 0 15px; }
+.dash-scope .sales-scroll { overflow-x: auto; border: 1px solid #29151e33; }
+.dash-scope .sales-table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
+.dash-scope .sales-table th, .dash-scope .sales-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #29151e1f; }
+.dash-scope .sales-table th { color: var(--wine); font-weight: 600; }

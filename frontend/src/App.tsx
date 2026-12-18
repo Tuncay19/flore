@@ -13,7 +13,7 @@ import UserDashboard from "./pages/UserDashboard";
 import "./auth.css";
 import "./locale.css";
 import "./dashboards.css";
-import { StoreLabel } from "./stores";
+import { StoreLabel, useAllFlowers } from "./stores";
 import "./stores.css";
 
 type View = "home" | "catalog" | "studio" | "services" | "decor" | "delivery" | "assistant" | "planner" | "favorites" | "loyalty" | "account" | "dashboard" | "checkout";
@@ -195,12 +195,13 @@ function Home({ go }: { go: (view: View) => void }) {
 
 function Catalog({ cart, change, favorites, toggleFavorite, go }: { cart: CartItem[]; change: (flower: Flower, delta: number) => void; favorites: number[]; toggleFavorite: (id: number) => void; go: (view: View) => void }) {
   const [query, setQuery] = useState(""); const [mood, setMood] = useState<Mood | "Hamısı">("Hamısı");
-  const display = flowers.filter((flower) => flower.name.toLocaleLowerCase("az").includes(query.toLocaleLowerCase("az")) && (mood === "Hamısı" || flower.moods.includes(mood)));
+  const allFlowers = useAllFlowers();
+  const display = allFlowers.filter((flower) => flower.name.toLocaleLowerCase("az").includes(query.toLocaleLowerCase("az")) && (mood === "Hamısı" || flower.moods.includes(mood)));
   return <section className="catalog-page"><div className="catalog-head"><div><p className="eyebrow">FƏRDİ GÜL KATALOQU</p><h1>Öz seçimini<br/><em>yarat.</em></h1></div><p>Hər gül bir ədəd üçün qiymətləndirilir. Miqdarını sərbəst müəyyən et, cəm avtomatik hesablanacaq.</p></div><div className="catalog-tools"><label className="search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Gül axtar" aria-label="Gül axtar" /></label><div className="mood-row">{["Hamısı", ...moods].map((item) => <button key={item} className={mood === item ? "selected" : ""} onClick={() => setMood(item as Mood | "Hamısı")}>{item}</button>)}</div></div><div className="catalog-layout"><div className="product-grid">{display.map((flower) => <FlowerCard key={flower.id} flower={flower} quantity={cart.find((item) => item.id === flower.id)?.quantity ?? 0} favorite={favorites.includes(flower.id)} change={change} toggleFavorite={toggleFavorite} />)}{!display.length && <div className="no-results"><Search size={25}/><h2>Nəticə tapılmadı</h2><p>Axtarışı və ya əhval filtrini dəyişin.</p></div>}</div><aside className="catalog-note"><Sparkles size={21}/><h2>Büdcən var?</h2><p>Ağıllı büdcə seçimi kataloqdakı qiymətlərə əsasən seçim təklif edir.</p><button className="inline-link" onClick={() => go("assistant")}>Köməkçi ilə seç <ArrowRight size={16}/></button></aside></div></section>;
 }
 
 function FlowerCard({ flower, quantity, favorite, change, toggleFavorite }: { flower: Flower; quantity: number; favorite: boolean; change: (flower: Flower, delta: number) => void; toggleFavorite: (id: number) => void }) {
-  return <article className="flower-card"><div className="product-image"><img src={flower.image} alt={flower.name} loading="lazy"/><button className={favorite ? "heart active" : "heart"} onClick={() => toggleFavorite(flower.id)} aria-label={`${flower.name} sevimlilərə əlavə et`}><Heart size={18} fill={favorite ? "currentColor" : "none"}/></button><span>{flower.palette}</span></div><div className="product-detail"><div><h2>{flower.name}</h2><StoreLabel id={flower.id}/><p>{price(flower.price)} <span>/ ədəd</span></p></div><div className="counter"><button onClick={() => change(flower, -1)} aria-label={`${flower.name} sayını azalt`}><Minus size={15}/></button><b>{quantity}</b><button onClick={() => change(flower, 1)} aria-label={`${flower.name} səbətə əlavə et`}><Plus size={16}/></button></div></div><p className="flower-story">{flower.story}</p></article>;
+  return <article className="flower-card"><div className="product-image"><img src={flower.image} alt={flower.name} loading="lazy"/><button className={favorite ? "heart active" : "heart"} onClick={() => toggleFavorite(flower.id)} aria-label={`${flower.name} sevimlilərə əlavə et`}><Heart size={18} fill={favorite ? "currentColor" : "none"}/></button>{flower.palette && <span>{flower.palette}</span>}</div><div className="product-detail"><div><h2>{flower.name}</h2><StoreLabel id={flower.id}/><p>{price(flower.price)} <span>/ ədəd</span></p></div><div className="counter"><button onClick={() => change(flower, -1)} aria-label={`${flower.name} sayını azalt`}><Minus size={15}/></button><b>{quantity}</b><button onClick={() => change(flower, 1)} aria-label={`${flower.name} səbətə əlavə et`}><Plus size={16}/></button></div></div>{flower.story && <p className="flower-story">{flower.story}</p>}</article>;
 }
 
 function Services({ go }: { go: (view: View) => void }) {
@@ -286,7 +287,7 @@ function Planner({ occasions, setOccasions, go, user }: { occasions: Occasion[];
 }
 
 function Favorites({ favorites, change, toggleFavorite, go }: { favorites: number[]; change: (flower: Flower, delta: number) => void; toggleFavorite: (id: number) => void; go: (view: View) => void }) {
-  const selected = flowers.filter((flower) => favorites.includes(flower.id)); return <section className="favorites-page"><p className="eyebrow">SEVİMLİ GÜLLƏRİN</p><h1>Saxladığın<br/><em>seçimlər.</em></h1>{selected.length ? <div className="product-grid favorite-grid">{selected.map((flower) => <FlowerCard key={flower.id} flower={flower} quantity={0} favorite change={change} toggleFavorite={toggleFavorite}/>)}</div> : <div className="empty-state large"><Heart size={30}/><h2>Hələ sevimli gülün yoxdur</h2><p>Kataloqda ürək işarəsi ilə gülləri saxla.</p><button className="primary" onClick={() => go("catalog")}>Kataloqa keç <ArrowRight size={17}/></button></div>}</section>;
+  const allFlowers = useAllFlowers(); const selected = allFlowers.filter((flower) => favorites.includes(flower.id)); return <section className="favorites-page"><p className="eyebrow">SEVİMLİ GÜLLƏRİN</p><h1>Saxladığın<br/><em>seçimlər.</em></h1>{selected.length ? <div className="product-grid favorite-grid">{selected.map((flower) => <FlowerCard key={flower.id} flower={flower} quantity={0} favorite change={change} toggleFavorite={toggleFavorite}/>)}</div> : <div className="empty-state large"><Heart size={30}/><h2>Hələ sevimli gülün yoxdur</h2><p>Kataloqda ürək işarəsi ilə gülləri saxla.</p><button className="primary" onClick={() => go("catalog")}>Kataloqa keç <ArrowRight size={17}/></button></div>}</section>;
 }
 
 function LoyaltyPage({ user, openAuth }: { user: User | null; openAuth: () => void }) {

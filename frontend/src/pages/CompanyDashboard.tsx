@@ -9,6 +9,8 @@ import {
   Trash2,
   Pencil,
   X,
+  Banknote,
+  Trophy,
 } from "lucide-react";
 import { useAuth } from "../Auth";
 import { api, ApiError } from "../api";
@@ -40,6 +42,32 @@ type CompanyOrder = {
   can_update_status: boolean;
 };
 
+type Stats = {
+  revenue_total: number;
+  sold_quantity: number;
+  orders_total: number;
+  top_product: { name: string; quantity: number; revenue: number } | null;
+  sales: {
+    order_id: number;
+    created_at: string;
+    status: string;
+    name: string;
+    quantity: number;
+    unit_price: number;
+    line_total: number;
+  }[];
+};
+
+const statusLabels: Record<string, string> = {
+  request: "Sorğu qəbul edildi",
+  new: "Qəbul edildi",
+  confirmed: "Təsdiqlənib",
+  preparing: "Hazırlanır",
+  delivering: "Yoldadır",
+  delivered: "Çatdırılıb",
+  completed: "Tamamlanıb",
+};
+
 const companyStatuses = [
   { id: "preparing", label: "Hazırlanır" },
   { id: "delivering", label: "Yoldadır" },
@@ -68,6 +96,8 @@ export default function CompanyDashboard() {
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<CompanyOrder[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [statsError, setStatsError] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
 
@@ -101,6 +131,18 @@ export default function CompanyDashboard() {
     loadOrders().finally(() => { if (active) setOrdersLoading(false); });
     const timer = activeTab === "orders" ? window.setInterval(loadOrders, 20000) : undefined;
     return () => { active = false; if (timer) window.clearInterval(timer); };
+  }, [activeTab, token]);
+
+  // Satış statistikası "Ümumi baxış" açılanda yüklənir və 20 saniyədən bir yenilənir
+  useEffect(() => {
+    if (!token || activeTab !== "overview") return;
+    let active = true;
+    const loadStats = () => api<Stats>("/companies/me/stats", { token })
+      .then((data) => { if (active) { setStats(data); setStatsError(false); } })
+      .catch(() => { if (active) setStatsError(true); });
+    loadStats();
+    const timer = window.setInterval(loadStats, 20000);
+    return () => { active = false; window.clearInterval(timer); };
   }, [activeTab, token]);
 
   const changeOrderStatus = async (id: number, status: string) => {
@@ -284,7 +326,54 @@ export default function CompanyDashboard() {
                 <span>Məhsulların ümumi dəyəri</span>
                 <strong>{totalValue.toFixed(2)} AZN</strong>
               </div>
+
+              <div className="admin-stat-card">
+                <Banknote />
+                <span>Satışdan ümumi gəlir</span>
+                <strong>{stats ? `${stats.revenue_total.toFixed(2)} AZN` : "…"}</strong>
+              </div>
+
+              <div className="admin-stat-card">
+                <Package />
+                <span>Satılan məhsul sayı</span>
+                <strong>{stats ? stats.sold_quantity : "…"}</strong>
+              </div>
+
+              <div className="admin-stat-card">
+                <Trophy />
+                <span>Ən çox satılan məhsul</span>
+                <strong>{stats ? stats.top_product?.name ?? "Hələ yoxdur" : "…"}</strong>
+                {stats?.top_product && (
+                  <span>{stats.top_product.quantity} ədəd, {stats.top_product.revenue.toFixed(2)} AZN</span>
+                )}
+              </div>
             </div>
+
+            <h2 className="sales-title">Satış tarixçəsi</h2>
+            {statsError && <p role="alert">Satış məlumatı yüklənmədi. Serverin işlədiyini yoxlayın.</p>}
+            {stats && stats.sales.length === 0 && <p>Hələ satış yoxdur.</p>}
+            {stats && stats.sales.length > 0 && (
+              <div className="sales-scroll">
+                <table className="sales-table">
+                  <thead>
+                    <tr><th>Tarix</th><th>Sifariş</th><th>Məhsul</th><th>Say</th><th>Qiymət</th><th>Məbləğ</th><th>Vəziyyət</th></tr>
+                  </thead>
+                  <tbody>
+                    {stats.sales.map((sale, index) => (
+                      <tr key={`${sale.order_id}-${index}`}>
+                        <td>{new Date(sale.created_at).toLocaleString("az-AZ", { dateStyle: "medium", timeStyle: "short" })}</td>
+                        <td>№{sale.order_id}</td>
+                        <td>{sale.name}</td>
+                        <td>{sale.quantity}</td>
+                        <td>{sale.unit_price.toFixed(2)} AZN</td>
+                        <td>{sale.line_total.toFixed(2)} AZN</td>
+                        <td>{statusLabels[sale.status] ?? sale.status}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </>
         )}
 
