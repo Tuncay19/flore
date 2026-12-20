@@ -24,7 +24,7 @@
 }
 .dash-scope .admin-sidebar p, .dash-scope .company-sidebar p {
   color: var(--wine);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 2px;
   margin-bottom: 30px;
 }
@@ -40,7 +40,7 @@
   transition: .2s;
 }
 .dash-scope .admin-sidebar button:hover, .dash-scope .company-sidebar button:hover {
-  background: var(--wine);
+  background: var(--wine-solid);
   color: white;
 }
 .dash-scope .admin-main, .dash-scope .company-content {
@@ -84,7 +84,7 @@
 .dash-scope .admin-brand span {
   display: block;
   color: var(--wine);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 2px;
   margin-top: -5px;
 }
@@ -94,7 +94,7 @@
   gap: 8px;
 }
 .dash-scope .admin-sidebar nav button.active {
-  background: var(--wine);
+  background: var(--wine-solid);
   color: white;
 }
 .dash-scope .admin-sidebar .admin-logout {
@@ -110,7 +110,7 @@
 }
 .dash-scope .admin-eyebrow {
   color: var(--wine);
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 2px;
   font-weight: 600;
 }
@@ -134,7 +134,7 @@
   height: 25px;
 }
 .dash-scope .admin-stat-card span {
-  color: #73515f;
+  color: var(--muted);
   font-size: 13px;
 }
 .dash-scope .admin-stat-card strong {
@@ -178,12 +178,12 @@
 }
 .dash-scope .company-application p {
   font-size: 13px;
-  color: #73515f;
+  color: var(--muted);
 }
 .dash-scope .status {
   display: inline-block;
   padding: 5px 10px;
-  font-size: 11px;
+  font-size: 13px;
   background: var(--blush);
   color: var(--wine);
 }
@@ -209,7 +209,7 @@
   color: var(--wine);
 }
 .dash-scope .company-actions button:hover {
-  background: var(--wine);
+  background: var(--wine-solid);
   color: white;
 }
 @media(max-width:600px) {
@@ -222,7 +222,7 @@
   }
 }
 .dash-scope .company-sidebar button.active {
-  background: var(--wine);
+  background: var(--wine-solid);
   color: white;
 }
 .dash-scope .company-add-button, .dash-scope .company-product-form button {
@@ -231,7 +231,7 @@
   gap: 9px;
   padding: 13px 18px;
   border: 0;
-  background: var(--wine);
+  background: var(--wine-solid);
   color: white;
   margin: 15px 0;
 }
@@ -380,7 +380,7 @@
 }
 .dash-scope .profile-edit-form button {
   padding: 12px 20px;
-  background: var(--wine);
+  background: var(--wine-solid);
   color: white;
   border: none;
   cursor: pointer;
@@ -486,7 +486,7 @@
 .dash-scope .company-applications > button {
   margin-top: 15px;
   padding: 11px 18px;
-  background: var(--wine);
+  background: var(--wine-solid);
   color: white;
   border: none;
   cursor: pointer;
@@ -585,9 +585,9 @@
   justify-content: space-between;
 }
 .dash-scope .loyalty-card-top p {
-  font-size: 11px;
+  font-size: 13px;
   letter-spacing: 3px;
-  color: #80636b;
+  color: var(--muted);
 }
 .dash-scope .loyalty-card-top h2 {
   font-family: "Cormorant Garamond", serif;
@@ -598,7 +598,7 @@
 .dash-scope .loyalty-card-top span {
   font-size: 13px;
   font-weight: 700;
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .loyalty-big-icon {
   padding: 18px;
@@ -611,8 +611,8 @@
   border-top: 1px solid #dfcfca;
   padding-top: 18px;
   margin-top: 25px;
-  color: #80636b;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 13px;
   letter-spacing: 1px;
 }
 .dash-scope .loyalty-info-grid {
@@ -627,10 +627,10 @@
   background: white;
 }
 .dash-scope .loyalty-info-card svg {
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .loyalty-info-card p {
-  color: #80636b;
+  color: var(--muted);
   font-size: 13px;
 }
 .dash-scope .loyalty-info-card h3 {
@@ -650,7 +650,7 @@
 .dash-scope .loyalty-progress-heading {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   margin: 20px 0 10px;
 }
@@ -668,12 +668,12 @@
   transition: width 0.4s ease;
 }
 .dash-scope .loyalty-progress-card > p {
-  color: #80636b;
+  color: var(--muted);
   font-size: 14px;
   margin-bottom: 0;
 }
 .dash-scope .loyalty-progress-card > p strong {
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .loyalty-level-list {
   display: flex;
@@ -691,7 +691,7 @@
 }
 .dash-scope .loyalty-level-item.reached {
   opacity: 1;
-  background: #fffaf7;
+  background: var(--paper);
   border-color: #dfc9c9;
 }
 .dash-scope .loyalty-level-icon {
@@ -708,14 +708,14 @@
 }
 .dash-scope .loyalty-level-details p {
   margin: 0;
-  color: #80636b;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 13px;
 }
 .dash-scope .loyalty-level-item > strong {
   font-size: 18px;
 }
 .dash-scope .loyalty-reached-label {
-  font-size: 11px;
+  font-size: 13px;
   color: #39734b;
   background: #e6f3e9;
   padding: 5px 9px;
@@ -750,11 +750,11 @@
   display: grid;
   grid-template-columns: 255px minmax(0, 1fr);
   min-height: 100vh;
-  background: #fffaf7;
-  color: #29151e;
+  background: var(--paper);
+  color: var(--ink);
 }
 .dash-scope .user-sidebar {
-  background: #fff;
+  background: var(--paper);
   border-right: 1px solid #eadfda;
   padding: 32px 20px;
   display: flex;
@@ -767,12 +767,12 @@
 .dash-scope .user-sidebar h2 {
   font-family: "Cormorant Garamond", serif;
   font-size: 36px;
-  color: #75003c;
+  color: var(--wine);
   margin: 35px 0 2px;
 }
 .dash-scope .user-sidebar > p {
-  color: #a28b91;
-  font-size: 10px;
+  color: var(--muted);
+  font-size: 12px;
   letter-spacing: 3px;
   margin-bottom: 35px;
 }
@@ -786,8 +786,8 @@
   border: 0;
   border-radius: 9px;
   background: transparent;
-  color: #73515f;
-  font-family: "DM Sans", sans-serif;
+  color: var(--muted);
+  font-family: var(--sans);
   font-size: 13px;
   text-align: left;
   cursor: pointer;
@@ -795,15 +795,15 @@
 }
 .dash-scope .user-sidebar button:hover {
   background: #f9eeee;
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .user-sidebar nav button.active {
-  background: #75003c;
+  background: var(--wine-solid);
   color: white;
 }
 .dash-scope .user-sidebar > button:first-child {
   border: 1px solid #ead9df;
-  color: #75003c;
+  color: var(--wine);
   justify-content: center;
 }
 .dash-scope .user-sidebar .user-logout {
@@ -819,19 +819,19 @@
 }
 .dash-scope .user-content > header {
   text-align: right;
-  color: #80636b;
+  color: var(--muted);
   font-size: 14px;
   margin-bottom: 45px;
 }
 .dash-scope .user-content .admin-eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 3px;
-  color: #a17a86;
+  color: var(--muted);
   margin-bottom: 8px;
 }
 .dash-scope .user-content > h1 {
   font-family: "Cormorant Garamond", serif;
-  color: #75003c;
+  color: var(--wine);
   font-size: 42px;
   font-weight: 500;
   margin: 0 0 30px;
@@ -845,23 +845,23 @@
 .dash-scope .user-welcome h2 {
   font-family: "Cormorant Garamond", serif;
   font-size: 32px;
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .user-welcome p {
-  color: #73515f;
+  color: var(--muted);
   line-height: 1.8;
   max-width: 550px;
 }
-.dash-scope .user-welcome button, .dash-scope .user-section button, .dash-scope .profile-edit-form button {
-  background: #75003c;
+.dash-scope .user-section button, .dash-scope .profile-edit-form button {
+  background: var(--wine-solid);
   color: white;
   border: 0;
   padding: 12px 20px;
   border-radius: 7px;
   cursor: pointer;
-  font-family: "DM Sans", sans-serif;
+  font-family: var(--sans);
 }
-.dash-scope .user-welcome button:hover, .dash-scope .user-section button:hover, .dash-scope .profile-edit-form button:hover {
+.dash-scope .user-section button:hover, .dash-scope .profile-edit-form button:hover {
   background: #52002b;
 }
 .dash-scope .user-section {
@@ -872,15 +872,15 @@
   box-shadow: 0 5px 20px rgba(70, 30, 40, .035);
 }
 .dash-scope .user-section > svg {
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .user-section h2 {
   font-family: "Cormorant Garamond", serif;
   font-size: 28px;
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .user-section > p {
-  color: #73515f;
+  color: var(--muted);
   line-height: 1.8;
 }
 .dash-scope .user-orders-list {
@@ -891,14 +891,14 @@
   border: 1px solid #eee2df;
   border-radius: 10px;
   padding: 20px;
-  background: #fffaf7;
+  background: var(--paper);
 }
 .dash-scope .user-order-card h3 {
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .user-order-card p {
   font-size: 14px;
-  color: #73515f;
+  color: var(--muted);
 }
 .dash-scope .user-favorites-grid {
   display: grid;
@@ -910,7 +910,7 @@
   border: 1px solid #eee2df;
   border-radius: 12px;
   overflow: hidden;
-  background: #fffaf7;
+  background: var(--paper);
 }
 .dash-scope .user-favorite-card img {
   width: 100%;
@@ -922,10 +922,10 @@
 }
 .dash-scope .user-favorite-card h3 {
   font-family: "Cormorant Garamond", serif;
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .user-favorite-card p {
-  color: #73515f;
+  color: var(--muted);
 }
 .dash-scope .user-favorite-card > button {
   position: absolute;
@@ -936,7 +936,7 @@
   border: 0;
   border-radius: 50%;
   background: white;
-  color: #75003c;
+  color: var(--wine);
   cursor: pointer;
 }
 .dash-scope .profile-edit-form {
@@ -947,15 +947,15 @@
 .dash-scope .profile-edit-form label {
   display: grid;
   gap: 7px;
-  color: #73515f;
+  color: var(--muted);
   font-size: 13px;
 }
 .dash-scope .profile-edit-form input {
   padding: 12px;
   border: 1px solid #e6d6d8;
   border-radius: 7px;
-  background: #fffaf7;
-  color: #29151e;
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
 }
 .dash-scope .loyalty-section {
@@ -980,21 +980,21 @@
   justify-content: space-between;
 }
 .dash-scope .loyalty-card-top p {
-  font-size: 10px;
+  font-size: 12px;
   letter-spacing: 3px;
-  color: #80636b;
+  color: var(--muted);
 }
 .dash-scope .loyalty-card-top h2 {
   font-family: "Cormorant Garamond", serif;
   font-size: 42px;
-  color: #75003c;
+  color: var(--wine);
   margin: 10px 0;
   letter-spacing: 3px;
 }
 .dash-scope .loyalty-card-top span {
   font-size: 13px;
   font-weight: 700;
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .loyalty-big-icon {
   padding: 18px;
@@ -1007,8 +1007,8 @@
   border-top: 1px solid #dfcfca;
   padding-top: 18px;
   margin-top: 25px;
-  color: #80636b;
-  font-size: 11px;
+  color: var(--muted);
+  font-size: 13px;
   letter-spacing: 1px;
 }
 .dash-scope .loyalty-info-grid {
@@ -1023,14 +1023,14 @@
   background: white;
 }
 .dash-scope .loyalty-info-card svg {
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .loyalty-info-card p {
-  color: #80636b;
+  color: var(--muted);
   font-size: 13px;
 }
 .dash-scope .loyalty-info-card h3 {
-  color: #29151e;
+  color: var(--ink);
   font-size: 21px;
 }
 .dash-scope .loyalty-progress-card, .dash-scope .loyalty-levels {
@@ -1041,12 +1041,12 @@
 }
 .dash-scope .loyalty-progress-card h2, .dash-scope .loyalty-levels h2 {
   font-family: "Cormorant Garamond", serif;
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .loyalty-progress-heading {
   display: flex;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   margin: 20px 0 10px;
 }
@@ -1064,12 +1064,12 @@
   transition: width .4s ease;
 }
 .dash-scope .loyalty-progress-card > p {
-  color: #80636b;
+  color: var(--muted);
   font-size: 14px;
   margin-top: 15px;
 }
 .dash-scope .loyalty-progress-card > p strong {
-  color: #75003c;
+  color: var(--wine);
 }
 .dash-scope .loyalty-level-list {
   display: flex;
@@ -1087,7 +1087,7 @@
 }
 .dash-scope .loyalty-level-item.reached {
   opacity: 1;
-  background: #fffaf7;
+  background: var(--paper);
   border-color: #dfc9c9;
 }
 .dash-scope .loyalty-level-icon {
@@ -1099,20 +1099,20 @@
 }
 .dash-scope .loyalty-level-details h3 {
   margin: 0 0 4px;
-  color: #75003c;
+  color: var(--wine);
   font-size: 15px;
   letter-spacing: 1px;
 }
 .dash-scope .loyalty-level-details p {
   margin: 0;
-  color: #80636b;
-  font-size: 12px;
+  color: var(--muted);
+  font-size: 13px;
 }
 .dash-scope .loyalty-level-item > strong {
   font-size: 18px;
 }
 .dash-scope .loyalty-reached-label {
-  font-size: 11px;
+  font-size: 13px;
   color: #39734b;
   background: #e6f3e9;
   padding: 5px 9px;
@@ -1192,7 +1192,7 @@
   gap: 8px;
   border: none;
   background: transparent;
-  color: #633447;
+  color: var(--wine);
   font-size: 15px;
   cursor: pointer;
   margin-bottom: 24px;
@@ -1201,18 +1201,18 @@
   width: 100%;
   max-width: 760px;
   padding: 42px;
-  background: #fff;
+  background: var(--paper);
   border: 1px solid #eee3df;
   border-radius: 18px;
   box-shadow: 0 12px 40px rgba(65, 35, 45, 0.07);
 }
 .dash-scope .company-register-card > svg {
-  color: #8d3155;
+  color: var(--wine);
   margin-bottom: 14px;
 }
 .dash-scope .company-register-card .admin-eyebrow {
-  color: #a13d65;
-  font-size: 12px;
+  color: var(--wine);
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 3px;
   margin-bottom: 12px;
@@ -1220,10 +1220,10 @@
 .dash-scope .company-register-card h1 {
   font-size: clamp(28px, 4vw, 38px);
   margin: 0 0 12px;
-  color: #38212c;
+  color: var(--ink);
 }
 .dash-scope .company-register-card > p {
-  color: #806d74;
+  color: var(--muted);
   line-height: 1.7;
   margin-bottom: 30px;
 }
@@ -1238,7 +1238,7 @@
   flex-direction: column;
   gap: 9px;
   min-width: 0;
-  color: #49323d;
+  color: var(--ink);
   font-size: 14px;
   font-weight: 600;
 }
@@ -1250,8 +1250,8 @@
   padding: 0 14px;
   border: 1px solid #e4d5d9;
   border-radius: 9px;
-  background: #fffdfc;
-  color: #392630;
+  background: var(--paper);
+  color: var(--ink);
   font: inherit;
   font-weight: 400;
   outline: none;
@@ -1262,7 +1262,7 @@
   box-shadow: 0 0 0 3px rgba(163, 75, 108, 0.1);
 }
 .dash-scope .company-register-card input::placeholder {
-  color: #b6a6ac;
+  color: var(--muted);
 }
 .dash-scope .company-register-card .company-document-label {
   grid-column: 1 / -1;
@@ -1272,8 +1272,8 @@
   padding: 20px;
   border: 1px dashed #c77a98;
   border-radius: 10px;
-  background: #fff9fb;
-  color: #913858;
+  background: var(--paper);
+  color: var(--wine);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1292,7 +1292,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #39835b;
+  color: var(--success);
   font-size: 14px;
   margin: -8px 0 0;
 }
@@ -1384,8 +1384,8 @@
 .dash-scope .admin-brand span,
 .dash-scope .company-sidebar > p {
   margin: 8px 0 0;
-  color: #80646d;
-  font-size: 9px;
+  color: var(--muted);
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: .2em;
 }
@@ -1395,7 +1395,7 @@
   min-height: 46px;
   padding: 0 13px;
   border-radius: 12px;
-  color: #59404a;
+  color: var(--muted);
   font-size: 13px;
   font-weight: 550;
   transition: background .18s ease, color .18s ease, transform .18s ease;
@@ -1403,7 +1403,7 @@
 .dash-scope .admin-sidebar nav button:hover,
 .dash-scope .company-sidebar > button:hover { background: rgba(101, 1, 48, .08); color: var(--wine); transform: translateX(2px); }
 .dash-scope .admin-sidebar nav button.active,
-.dash-scope .company-sidebar > button.active { background: var(--wine); color: #fff; box-shadow: 0 8px 20px rgba(101, 1, 48, .15); }
+.dash-scope .company-sidebar > button.active { background: var(--wine-solid); color: #fff; box-shadow: 0 8px 20px rgba(101, 1, 48, .15); }
 .dash-scope .admin-sidebar .admin-logout,
 .dash-scope .company-sidebar > button:last-child { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--dashboard-line); border-radius: 0 0 12px 12px; }
 .dash-scope .admin-main,
@@ -1423,7 +1423,7 @@
   margin: 0 0 36px;
   padding: 0 0 18px;
   border-bottom: 1px solid var(--dashboard-line);
-  color: #80646d;
+  color: var(--muted);
   font: 500 17px/1.3 var(--sans, "DM Sans", sans-serif);
 }
 .dash-scope .admin-main .admin-page-content { margin: 0; padding: 0; border: 0; background: transparent; }
@@ -1435,7 +1435,7 @@
   font: 500 clamp(38px, 4.6vw, 58px)/1.05 var(--serif, "Playfair Display", Georgia, serif);
   letter-spacing: -.035em;
 }
-.dash-scope .admin-eyebrow { margin: 0 0 9px; color: #98707e; font-size: 10px; letter-spacing: .2em; }
+.dash-scope .admin-eyebrow { margin: 0 0 9px; color: var(--muted); font-size: 12px; letter-spacing: .2em; }
 .dash-scope .admin-stats { grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 14px; margin: 24px 0 34px; }
 .dash-scope .admin-stat-card {
   min-height: 148px;
@@ -1448,7 +1448,7 @@
   box-shadow: 0 10px 30px rgba(71, 36, 50, .045);
 }
 .dash-scope .admin-stat-card svg { width: 21px; height: 21px; }
-.dash-scope .admin-stat-card span { color: #80646d; font-size: 12px; }
+.dash-scope .admin-stat-card span { color: var(--muted); font-size: 13px; }
 .dash-scope .admin-stat-card strong { color: var(--wine); font: 500 clamp(28px, 3vw, 38px)/1 var(--serif, "Playfair Display", Georgia, serif); overflow-wrap: anywhere; }
 .dash-scope .company-applications { margin-top: 25px; }
 .dash-scope .company-applications > h2 {
@@ -1467,10 +1467,10 @@
   box-shadow: 0 8px 24px rgba(71, 36, 50, .035);
 }
 .dash-scope .company-application h3 { font: 500 22px/1.2 var(--serif, "Playfair Display", Georgia, serif); }
-.dash-scope .company-application p { color: #80646d; line-height: 1.5; }
+.dash-scope .company-application p { color: var(--muted); line-height: 1.5; }
 .dash-scope .admin-order-card { align-items: flex-start; }
 .dash-scope .dashboard-order-control,
-.dash-scope .dashboard-order-footer label { display: grid; gap: 7px; color: #80646d; font-size: 11px; font-weight: 650; }
+.dash-scope .dashboard-order-footer label { display: grid; gap: 7px; color: var(--muted); font-size: 13px; font-weight: 650; }
 .dash-scope .dashboard-order-control select,
 .dash-scope .dashboard-order-footer select {
   min-width: 178px;
@@ -1480,7 +1480,7 @@
   border-radius: 10px;
   background: var(--dashboard-paper);
   color: var(--ink);
-  font: 500 12px var(--sans, sans-serif);
+  font: 500 13px var(--sans, sans-serif);
 }
 .dash-scope .company-add-button,
 .dash-scope .company-product-form button,
@@ -1490,7 +1490,7 @@
   padding: 0 17px;
   border: 0;
   border-radius: 999px;
-  background: var(--wine);
+  background: var(--wine-solid);
   color: #fff;
   font-weight: 600;
   transition: transform .18s ease, box-shadow .18s ease;
@@ -1510,7 +1510,7 @@
 .dash-scope .company-product-card { overflow: hidden; }
 .dash-scope .company-product-card > img { width: 100px; height: 100px; object-fit: cover; border-radius: 12px; }
 .dash-scope .company-product-card h3 { color: var(--ink); font: 500 23px var(--serif, "Playfair Display", Georgia, serif); }
-.dash-scope .company-product-card p { color: #80646d; }
+.dash-scope .company-product-card p { color: var(--muted); }
 .dash-scope .company-product-card strong { color: var(--wine); }
 .dash-scope .dashboard-order { margin: 14px 0; padding: 23px; }
 .dash-scope .dashboard-order-heading,
@@ -1519,13 +1519,13 @@
 .dash-scope .dashboard-order ul { margin: 20px 0 14px; padding: 0; list-style: none; }
 .dash-scope .dashboard-order li { display: flex; justify-content: space-between; gap: 18px; padding: 11px 0; border-bottom: 1px solid var(--dashboard-line); font-size: 13px; }
 .dash-scope .dashboard-order li b { white-space: nowrap; color: var(--wine); }
-.dash-scope .dashboard-order-meta { color: #80646d; font-size: 12px; line-height: 1.6; }
+.dash-scope .dashboard-order-meta { color: var(--muted); font-size: 13px; line-height: 1.6; }
 .dash-scope .dashboard-order-footer { margin-top: 17px; padding-top: 16px; border-top: 1px solid var(--dashboard-line); }
 .dash-scope .dashboard-order-footer > strong { color: var(--wine); }
-.dash-scope .dashboard-status { display: inline-flex; align-items: center; min-height: 28px; padding: 0 11px; border-radius: 999px; background: #f5e8ea; color: #713c51; font-size: 11px; font-weight: 700; }
+.dash-scope .dashboard-status { display: inline-flex; align-items: center; min-height: 28px; padding: 0 11px; border-radius: 999px; background: #f5e8ea; color: #713c51; font-size: 13px; font-weight: 700; }
 .dash-scope .dashboard-status.delivered { background: #e5f1e9; color: #316649; }
 .dash-scope .dashboard-status.cancelled { background: #f9e4e1; color: #9a433c; }
-.dash-scope .dashboard-empty { padding: 22px; border: 1px dashed var(--dashboard-line); border-radius: 15px; color: #80646d; }
+.dash-scope .dashboard-empty { padding: 22px; border: 1px dashed var(--dashboard-line); border-radius: 15px; color: var(--muted); }
 .dash-scope .panel-theme-toggle {
   position: fixed;
   z-index: 50;
@@ -1547,7 +1547,7 @@
 
 :root[data-theme="dark"] .dash-scope {
   --ink: #f0e5ea;
-  --wine: #cc7e9b;
+  --wine: #f5b2c7;
   --blush: #2b2029;
   --mist: #171219;
   --paper: #241c25;
@@ -1589,7 +1589,7 @@
   .dash-scope .company-sidebar > p { margin: 0; }
   .dash-scope .admin-sidebar nav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 5px 0 1px; }
   .dash-scope .admin-sidebar nav button,
-  .dash-scope .company-sidebar > button { flex: 0 0 auto; min-height: 40px; padding: 0 12px; white-space: nowrap; font-size: 12px; }
+  .dash-scope .company-sidebar > button { flex: 0 0 auto; min-height: 40px; padding: 0 12px; white-space: nowrap; font-size: 13px; }
   .dash-scope .admin-sidebar .admin-logout,
   .dash-scope .company-sidebar > button:last-child { margin: 8px 0 0; padding-top: 8px; border-top: 0; }
   .dash-scope .admin-main,
@@ -1618,7 +1618,7 @@
   --user-ink: var(--ink, #29151e);
   --user-wine: var(--wine, #75003c);
   --user-line: var(--line, rgba(36, 24, 29, .14));
-  --user-muted: #80646d;
+  --user-muted: var(--muted);
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
   min-height: 100dvh;
@@ -1628,104 +1628,104 @@
 }
 .dash-scope .user-sidebar { position: sticky; top: 0; height: 100dvh; min-height: 620px; padding: 26px 19px 20px; border-right: 1px solid var(--user-line); background: var(--user-card); display: flex; flex-direction: column; z-index: 3; }
 .dash-scope .user-sidebar button { font: inherit; }
-.dash-scope .user-sidebar-back,.dash-scope .user-heading-back,.dash-scope .user-back-link { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 39px; border: 1px solid var(--user-line); border-radius: 999px; background: transparent; color: var(--user-wine); font-size: 11px; font-weight: 700; transition: background .2s, color .2s, border-color .2s, transform .2s; }
+.dash-scope .user-sidebar-back,.dash-scope .user-heading-back,.dash-scope .user-back-link { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 39px; border: 1px solid var(--user-line); border-radius: 999px; background: transparent; color: var(--user-wine); font-size: 13px; font-weight: 700; transition: background .2s, color .2s, border-color .2s, transform .2s; }
 .dash-scope .user-sidebar-back { justify-content: flex-start; padding: 0 13px; border-radius: 10px; }
-.dash-scope .user-sidebar-back:hover,.dash-scope .user-heading-back:hover,.dash-scope .user-back-link:hover { background: var(--user-wine); color: #fff; border-color: var(--user-wine); transform: translateY(-1px); }
-.dash-scope .user-brand { width: max-content; margin: 31px 0 0 6px; padding: 0; border: 0; background: transparent; color: var(--user-wine); font: 500 49px/.9 var(--serif, "Cormorant Garamond", Georgia, serif) !important; letter-spacing: -.075em; }
-.dash-scope .user-brand span { color: #c77b8a; }
-.dash-scope .user-sidebar-kicker,.dash-scope .user-eyebrow { margin: 0; color: #a27380; font-size: 9px; font-weight: 750; letter-spacing: .15em; line-height: 1.5; }
+.dash-scope .user-sidebar-back:hover,.dash-scope .user-heading-back:hover,.dash-scope .user-back-link:hover { background: var(--wine-solid); color: #fff; border-color: var(--user-wine); transform: translateY(-1px); }
+.dash-scope .user-brand { width: max-content; margin: 31px 0 0 6px; padding: 0; border: 0; background: transparent; color: var(--user-wine); font: 500 49px/1.06 var(--serif, "Cormorant Garamond", Georgia, serif) !important; letter-spacing: -.075em; }
+.dash-scope .user-brand span { color: var(--wine); }
+.dash-scope .user-sidebar-kicker,.dash-scope .user-eyebrow { margin: 0; color: var(--muted); font-size: 12px; font-weight: 750; letter-spacing: .15em; line-height: 1.5; }
 .dash-scope .user-sidebar-kicker { margin: 8px 0 24px 8px; }
 .dash-scope .user-identity { display: flex; align-items: center; gap: 11px; min-width: 0; padding: 14px 10px 18px; border-top: 1px solid var(--user-line); border-bottom: 1px solid var(--user-line); }
-.dash-scope .user-avatar { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border: 1px solid rgba(117, 0, 60, .13); border-radius: 50%; background: linear-gradient(145deg, #f5e4e3, #ead1cc); color: var(--user-wine); font: 600 14px var(--serif, Georgia, serif); letter-spacing: .03em; }
+.dash-scope .user-avatar { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border: 1px solid rgba(117, 0, 60, .13); border-radius: 50%; background: var(--blush); color: var(--user-wine); font: 600 14px var(--serif, Georgia, serif); letter-spacing: .03em; }
 .dash-scope .user-avatar.large { width: 58px; height: 58px; flex-basis: 58px; font-size: 18px; }
 .dash-scope .user-identity-copy { display: grid; gap: 4px; min-width: 0; }
-.dash-scope .user-identity-copy strong { overflow: hidden; color: var(--user-ink); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
-.dash-scope .user-identity-copy small { overflow: hidden; color: var(--user-muted); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.dash-scope .user-identity-copy strong { overflow: hidden; color: var(--user-ink); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.dash-scope .user-identity-copy small { overflow: hidden; color: var(--user-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .dash-scope .user-nav { display: grid; gap: 5px; margin-top: 18px; }
-.dash-scope .user-sidebar .user-nav button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 43px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--user-muted); font-size: 11px; font-weight: 650; text-align: left; transition: background .2s, color .2s, transform .2s; }
+.dash-scope .user-sidebar .user-nav button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 43px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; color: var(--user-muted); font-size: 13px; font-weight: 650; text-align: left; transition: background .2s, color .2s, transform .2s; }
 .dash-scope .user-sidebar .user-nav button:hover { background: rgba(117, 0, 60, .07); color: var(--user-wine); transform: translateX(2px); }
-.dash-scope .user-sidebar .user-nav button.active { background: var(--user-wine); color: #fff; box-shadow: 0 7px 18px rgba(101, 1, 48, .16); }
+.dash-scope .user-sidebar .user-nav button.active { background: var(--wine-solid); color: #fff; box-shadow: 0 7px 18px rgba(101, 1, 48, .16); }
 .dash-scope .user-nav button span { min-width: 0; flex: 1; }
-.dash-scope .user-nav button b { min-width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: rgba(117, 0, 60, .09); color: var(--user-wine); font-size: 9px; }
+.dash-scope .user-nav button b { min-width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; background: rgba(117, 0, 60, .09); color: var(--user-wine); font-size: 12px; }
 .dash-scope .user-nav button.active b { background: rgba(255,255,255,.18); color: #fff; }
 .dash-scope .user-sidebar-bottom { display: grid; gap: 12px; margin-top: auto; }
 .dash-scope .user-sidebar-tier { display: flex; align-items: center; gap: 9px; padding: 13px 12px; border: 1px solid var(--user-line); border-radius: 12px; color: var(--user-wine); }
 .dash-scope .user-sidebar-tier span { display: grid; gap: 3px; flex: 1; }
-.dash-scope .user-sidebar-tier small { color: var(--user-muted); font-size: 9px; }
-.dash-scope .user-sidebar-tier strong { color: var(--user-ink); font-size: 11px; letter-spacing: .07em; }
+.dash-scope .user-sidebar-tier small { color: var(--user-muted); font-size: 12px; }
+.dash-scope .user-sidebar-tier strong { color: var(--user-ink); font-size: 13px; letter-spacing: .07em; }
 .dash-scope .user-sidebar-tier > b { font: 500 18px var(--serif, Georgia, serif); }
-.dash-scope .user-sidebar .user-logout { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 41px; margin: 0; padding: 0 12px; border: 0; border-top: 1px solid var(--user-line); border-radius: 0; background: transparent; color: #985b6a; font-size: 11px; font-weight: 650; }
-.dash-scope .user-sidebar .user-logout:hover { color: #7e163e; background: transparent; }
+.dash-scope .user-sidebar .user-logout { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 41px; margin: 0; padding: 0 12px; border: 0; border-top: 1px solid var(--user-line); border-radius: 0; background: transparent; color: var(--muted); font-size: 13px; font-weight: 650; }
+.dash-scope .user-sidebar .user-logout:hover { color: var(--wine); background: transparent; }
 .dash-scope .user-content { min-width: 0; width: 100%; max-width: 1600px; margin: 0 auto; padding: clamp(24px, 4vw, 55px) clamp(22px, 5vw, 72px) 64px; }
 .dash-scope .user-topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 27px; margin-bottom: clamp(30px, 4vw, 55px); }
-.dash-scope .user-breadcrumb { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--user-muted); font-size: 10px; }
+.dash-scope .user-breadcrumb { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--user-muted); font-size: 12px; }
 .dash-scope .user-breadcrumb svg { flex: 0 0 auto; opacity: .6; }
 .dash-scope .user-breadcrumb strong { overflow: hidden; color: var(--user-wine); font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.dash-scope .user-privacy { display: inline-flex; align-items: center; gap: 7px; color: var(--user-muted); font-size: 10px; white-space: nowrap; }
+.dash-scope .user-privacy { display: inline-flex; align-items: center; gap: 7px; color: var(--user-muted); font-size: 12px; white-space: nowrap; }
 .dash-scope .user-privacy svg { color: #6c8b70; }
 .dash-scope .user-page-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
-.dash-scope .user-page-heading h1 { margin: 8px 0; color: var(--user-wine); font: 500 clamp(42px, 5.2vw, 66px)/.92 var(--serif, "Cormorant Garamond", Georgia, serif); letter-spacing: -.055em; }
+.dash-scope .user-page-heading h1 { margin: 8px 0; color: var(--user-wine); font: 500 clamp(42px, 5.2vw, 66px)/1.06 var(--serif, "Cormorant Garamond", Georgia, serif); letter-spacing: -.055em; }
 .dash-scope .user-page-heading h1 em { font-weight: 500; }
-.dash-scope .user-page-heading > div > p:last-child { max-width: 620px; margin: 0; color: var(--user-muted); font-size: 12px; line-height: 1.7; }
+.dash-scope .user-page-heading > div > p:last-child { max-width: 620px; margin: 0; color: var(--user-muted); font-size: 13px; line-height: 1.7; }
 .dash-scope .user-heading-back { flex: 0 0 auto; padding: 0 15px; }
-.dash-scope .user-notice { display: flex; align-items: center; gap: 9px; margin: 0 0 17px; padding: 12px 15px; border: 1px solid; border-radius: 11px; font-size: 12px; line-height: 1.5; }
+.dash-scope .user-notice { display: flex; align-items: center; gap: 9px; margin: 0 0 17px; padding: 12px 15px; border: 1px solid; border-radius: 11px; font-size: 13px; line-height: 1.5; }
 .dash-scope .user-notice.success { border-color: #c8dfca; background: #eff7ef; color: #356b43; }
 .dash-scope .user-notice.error { border-color: #e7c5c7; background: #fff1f1; color: #9b3449; }
 .dash-scope .user-welcome { position: relative; min-height: 268px; overflow: hidden; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: clamp(28px, 4vw, 53px); border: 1px solid rgba(117, 0, 60, .1); border-radius: 18px; background: linear-gradient(116deg, #f8e9e8 0%, #f6ebe4 54%, #eee1da 100%); }
 .dash-scope .user-welcome-copy { position: relative; z-index: 1; max-width: 530px; }
-.dash-scope .user-welcome h2 { margin: 10px 0 12px; color: var(--user-wine); font: 500 clamp(35px, 4.2vw, 54px)/.91 var(--serif, "Cormorant Garamond", Georgia, serif); letter-spacing: -.045em; }
-.dash-scope .user-welcome h2 em { color: #b76778; font-weight: 500; }
-.dash-scope .user-welcome-copy > p:not(.user-eyebrow) { max-width: 440px; margin: 0; color: #72535e; font-size: 12px; line-height: 1.7; }
+.dash-scope .user-welcome h2 { margin: 10px 0 12px; color: var(--user-wine); font: 500 clamp(35px, 4.2vw, 54px)/1.06 var(--serif, "Cormorant Garamond", Georgia, serif); letter-spacing: -.045em; }
+.dash-scope .user-welcome h2 em { color: var(--wine); font-weight: 500; }
+.dash-scope .user-welcome-copy > p:not(.user-eyebrow) { max-width: 440px; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.7; }
 .dash-scope .user-welcome-actions { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 22px; }
-.dash-scope .user-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 17px; border: 1px solid var(--user-wine); border-radius: 999px; background: var(--user-wine); color: #fff; font: 700 11px var(--sans, "DM Sans", sans-serif); transition: transform .2s, box-shadow .2s, background .2s; }
+.dash-scope .user-primary-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-height: 42px; padding: 0 17px; border: 1px solid var(--user-wine); border-radius: 999px; background: var(--wine-solid); color: #fff; font: 700 14px var(--sans, "DM Sans", sans-serif); transition: transform .2s, box-shadow .2s, background .2s; }
 .dash-scope .user-primary-button:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(101, 1, 48, .18); background: #4d0027; }
 .dash-scope .user-primary-button:disabled { opacity: .62; cursor: progress; }
-.dash-scope .user-text-button,.dash-scope .user-inline-link { display: inline-flex; align-items: center; gap: 7px; padding: 0; border: 0; border-bottom: 1px solid rgba(117, 0, 60, .35); background: transparent; color: var(--user-wine); font: 700 10px var(--sans, "DM Sans", sans-serif); transition: gap .2s; }
+.dash-scope .user-text-button,.dash-scope .user-inline-link { display: inline-flex; align-items: center; gap: 7px; padding: 0; border: 0; border-bottom: 1px solid rgba(117, 0, 60, .35); background: transparent; color: var(--user-wine); font: 700 14px var(--sans, "DM Sans", sans-serif); transition: gap .2s; }
 .dash-scope .user-text-button:hover,.dash-scope .user-inline-link:hover { gap: 11px; }
-.dash-scope .user-welcome-art { position: relative; width: clamp(150px, 22vw, 260px); height: clamp(150px, 22vw, 260px); flex: 0 0 auto; display: grid; place-items: center; border: 1px solid rgba(117, 0, 60, .18); border-radius: 50%; color: rgba(117, 0, 60, .68); }
+.dash-scope .user-welcome-art { position: relative; width: clamp(150px, 22vw, 260px); height: clamp(150px, 22vw, 260px); flex: 0 0 auto; display: grid; place-items: center; border: 1px solid rgba(117, 0, 60, .18); border-radius: 50%; color: var(--user-wine); }
 .dash-scope .user-welcome-art:before,.dash-scope .user-welcome-art:after { content: ""; position: absolute; inset: 13px; border: 1px solid rgba(117, 0, 60, .12); border-radius: 50%; }
 .dash-scope .user-welcome-art:after { inset: 27px; border-style: dashed; }
 .dash-scope .user-welcome-art > svg { position: relative; z-index: 1; }
 .dash-scope .user-welcome-art i,.dash-scope .user-welcome-art b { position: absolute; width: 26px; height: 42px; border: 1px solid rgba(117, 0, 60, .22); border-radius: 100% 0 100% 0; background: rgba(255,253,250,.28); transform: rotate(-35deg); }
 .dash-scope .user-welcome-art i { right: 19%; bottom: 26%; }
 .dash-scope .user-welcome-art b { left: 20%; top: 27%; transform: rotate(140deg); }
-.dash-scope .user-welcome-orbit { position: absolute; top: 17px; right: -7px; z-index: 2; padding: 7px 10px; border: 1px solid rgba(117, 0, 60, .22); border-radius: 999px; background: #f9efeb; color: var(--user-wine); font-size: 8px; font-weight: 750; letter-spacing: .11em; }
+.dash-scope .user-welcome-orbit { position: absolute; top: 17px; right: -7px; z-index: 2; padding: 7px 10px; border: 1px solid rgba(117, 0, 60, .22); border-radius: 999px; background: var(--user-card); color: var(--user-wine); font-size: 12px; font-weight: 750; letter-spacing: .11em; }
 .dash-scope .user-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; margin: 16px 0; }
 .dash-scope .user-stat-card,.dash-scope .user-panel { min-width: 0; border: 1px solid var(--user-line); border-radius: 15px; background: var(--user-card); box-shadow: 0 8px 24px rgba(49, 20, 31, .025); }
 .dash-scope .user-stat-card { position: relative; min-height: 144px; padding: 18px 19px 15px; }
-.dash-scope .user-stat-icon { width: 34px; height: 34px; display: grid; place-items: center; margin-bottom: 12px; border-radius: 50%; background: #f7e9e9; color: var(--user-wine); }
-.dash-scope .user-stat-card > small { position: absolute; top: 27px; left: 64px; color: var(--user-muted); font-size: 10px; }
+.dash-scope .user-stat-icon { width: 34px; height: 34px; display: grid; place-items: center; margin-bottom: 12px; border-radius: 50%; background: var(--blush); color: var(--user-wine); }
+.dash-scope .user-stat-card > small { position: absolute; top: 27px; left: 64px; color: var(--user-muted); font-size: 12px; }
 .dash-scope .user-stat-card > strong { display: block; overflow: hidden; color: var(--user-wine); font: 500 clamp(25px, 3vw, 34px)/1 var(--serif, Georgia, serif); letter-spacing: -.04em; text-overflow: ellipsis; white-space: nowrap; }
 .dash-scope .user-stat-card > button { display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; padding: 0; border: 0; background: transparent; color: var(--user-muted); font: 650 9px var(--sans, sans-serif); }
 .dash-scope .user-stat-card > button:hover { color: var(--user-wine); }
 .dash-scope .user-overview-columns { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(260px, .8fr); gap: 14px; }
 .dash-scope .user-panel { padding: clamp(19px, 2.6vw, 28px); }
 .dash-scope .user-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 20px; }
-.dash-scope .user-panel-heading h2 { margin: 5px 0 0; color: var(--user-wine); font: 500 clamp(25px, 2.8vw, 34px)/.98 var(--serif, Georgia, serif); letter-spacing: -.035em; }
+.dash-scope .user-panel-heading h2 { margin: 5px 0 0; color: var(--user-wine); font: 500 clamp(25px, 2.8vw, 34px)/1.06 var(--serif, Georgia, serif); letter-spacing: -.035em; }
 .dash-scope .user-panel-heading .user-muted { margin: 9px 0 0; }
-.dash-scope .user-muted { color: var(--user-muted); font-size: 11px; line-height: 1.65; }
+.dash-scope .user-muted { color: var(--user-muted); font-size: 13px; line-height: 1.65; }
 .dash-scope .user-recent-panel { min-height: 253px; }
 .dash-scope .user-recent-list { display: grid; }
 .dash-scope .user-recent-order { display: grid; grid-template-columns: 34px minmax(100px,1fr) auto auto; align-items: center; gap: 11px; min-height: 61px; border-top: 1px solid var(--user-line); }
 .dash-scope .user-order-dot { width: 31px; height: 31px; display: grid; place-items: center; border-radius: 50%; background: #f5e8ea; color: var(--user-wine); }
 .dash-scope .user-recent-order-main { display: grid; gap: 4px; min-width: 0; }
-.dash-scope .user-recent-order-main strong { color: var(--user-ink); font-size: 10px; }
-.dash-scope .user-recent-order-main small { color: var(--user-muted); font-size: 9px; }
-.dash-scope .user-order-status { display: inline-flex; align-items: center; gap: 5px; width: max-content; max-width: 100%; padding: 6px 9px; border-radius: 999px; background: #f5e8ea; color: #713c51; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.dash-scope .user-recent-order-main strong { color: var(--user-ink); font-size: 12px; }
+.dash-scope .user-recent-order-main small { color: var(--user-muted); font-size: 12px; }
+.dash-scope .user-order-status { display: inline-flex; align-items: center; gap: 5px; width: max-content; max-width: 100%; padding: 6px 9px; border-radius: 999px; background: #f5e8ea; color: #713c51; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .dash-scope .user-order-status.delivered,.dash-scope .user-order-status.completed { background: #e8f2e9; color: #356b43; }
 .dash-scope .user-order-status.cancelled,.dash-scope .user-order-status.refunded { background: #f9e4e1; color: #9a433c; }
-.dash-scope .user-recent-amount { color: var(--user-wine); font-size: 10px; white-space: nowrap; }
-.dash-scope .user-tier-mini { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--user-line); border-radius: 999px; color: var(--user-wine); font-size: 9px; font-weight: 750; letter-spacing: .04em; }
-.dash-scope .user-tier-line { display: flex; justify-content: space-between; margin: 28px 0 8px; color: var(--user-muted); font-size: 9px; font-weight: 750; letter-spacing: .07em; }
+.dash-scope .user-recent-amount { color: var(--user-wine); font-size: 12px; white-space: nowrap; }
+.dash-scope .user-tier-mini { display: inline-flex; align-items: center; gap: 6px; padding: 8px 10px; border: 1px solid var(--user-line); border-radius: 999px; color: var(--user-wine); font-size: 12px; font-weight: 750; letter-spacing: .04em; }
+.dash-scope .user-tier-line { display: flex; justify-content: space-between; margin: 28px 0 8px; color: var(--user-muted); font-size: 12px; font-weight: 750; letter-spacing: .07em; }
 .dash-scope .user-progress-track { height: 7px; overflow: hidden; border-radius: 999px; background: #f1e7e5; }
 .dash-scope .user-progress-track > span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #9b385d, #d897a2); transition: width .55s cubic-bezier(.2,.7,.2,1); }
-.dash-scope .user-progress-note { min-height: 42px; margin: 14px 0; color: var(--user-muted); font-size: 10px; line-height: 1.65; }
+.dash-scope .user-progress-note { min-height: 42px; margin: 14px 0; color: var(--user-muted); font-size: 12px; line-height: 1.65; }
 .dash-scope .user-progress-note strong { color: var(--user-wine); }
 .dash-scope .user-empty-state { min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; padding: 25px; color: var(--user-muted); text-align: center; }
 .dash-scope .user-empty-state.compact { min-height: 140px; }
 .dash-scope .user-empty-state > svg { color: #b77e8d; }
 .dash-scope .user-empty-state h3 { margin: 4px 0 0; color: var(--user-wine); font: 500 26px var(--serif, Georgia, serif); }
-.dash-scope .user-empty-state p { max-width: 390px; margin: 0; font-size: 11px; line-height: 1.65; }
+.dash-scope .user-empty-state p { max-width: 390px; margin: 0; font-size: 13px; line-height: 1.65; }
 .dash-scope .user-empty-state .user-primary-button { margin-top: 7px; }
 .dash-scope .user-skeleton { width: 75%; height: 34px; border-radius: 8px; background: linear-gradient(90deg, #f3e9e7, #fbf6f1, #f3e9e7); background-size: 200% 100%; animation: userShimmer 1.5s ease infinite; }
 @keyframes userShimmer { to { background-position: -200% 0; } }
@@ -1733,52 +1733,52 @@
 .dash-scope .user-favorite-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
 .dash-scope .user-favorite-chip { min-width: 0; display: grid; grid-template-columns: 43px minmax(0,1fr); align-items: center; gap: 5px 10px; padding: 8px; border: 1px solid var(--user-line); border-radius: 11px; background: var(--user-card); color: var(--user-ink); text-align: left; }
 .dash-scope .user-favorite-chip img { width: 43px; height: 43px; grid-row: span 2; border-radius: 8px; object-fit: cover; }
-.dash-scope .user-favorite-chip span { overflow: hidden; font-size: 10px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.dash-scope .user-favorite-chip strong { color: var(--user-wine); font-size: 9px; }
-.dash-scope .user-count-pill { flex: 0 0 auto; padding: 8px 11px; border: 1px solid var(--user-line); border-radius: 999px; color: var(--user-muted); font-size: 9px; font-weight: 700; }
+.dash-scope .user-favorite-chip span { overflow: hidden; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.dash-scope .user-favorite-chip strong { color: var(--user-wine); font-size: 12px; }
+.dash-scope .user-count-pill { flex: 0 0 auto; padding: 8px 11px; border: 1px solid var(--user-line); border-radius: 999px; color: var(--user-muted); font-size: 12px; font-weight: 700; }
 .dash-scope .user-orders-panel,.dash-scope .user-favorites-panel { min-height: 460px; }
 .dash-scope .user-orders-list { display: grid; gap: 12px; }
 .dash-scope .user-order-card { padding: 18px 19px; border: 1px solid var(--user-line); border-radius: 13px; background: color-mix(in srgb, var(--user-card) 92%, var(--user-bg)); }
 .dash-scope .user-order-heading,.dash-scope .user-order-footer { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-.dash-scope .user-order-number { color: #a27380; font-size: 9px; font-weight: 800; letter-spacing: .12em; }
-.dash-scope .user-order-heading p { margin: 5px 0 0; color: var(--user-muted); font-size: 10px; }
+.dash-scope .user-order-number { color: var(--muted); font-size: 12px; font-weight: 800; letter-spacing: .12em; }
+.dash-scope .user-order-heading p { margin: 5px 0 0; color: var(--user-muted); font-size: 12px; }
 .dash-scope .user-order-items { display: grid; gap: 0; margin: 15px 0 0; padding: 0; border-top: 1px solid var(--user-line); list-style: none; }
-.dash-scope .user-order-items li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--user-line); color: var(--user-ink); font-size: 10px; }
+.dash-scope .user-order-items li { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-bottom: 1px solid var(--user-line); color: var(--user-ink); font-size: 12px; }
 .dash-scope .user-order-items li small { color: var(--user-muted); }
 .dash-scope .user-order-items li strong { color: var(--user-wine); white-space: nowrap; }
-.dash-scope .user-order-fallback { color: var(--user-muted); font-size: 10px; }
+.dash-scope .user-order-fallback { color: var(--user-muted); font-size: 12px; }
 .dash-scope .user-order-footer { margin-top: 14px; padding-top: 13px; border-top: 1px solid var(--user-line); }
 .dash-scope .user-order-footer > div { display: grid; gap: 5px; }
-.dash-scope .user-order-footer > div > small { color: var(--user-muted); font-size: 9px; }
-.dash-scope .user-order-footer > div > strong { color: var(--user-muted); font-size: 9px; }
+.dash-scope .user-order-footer > div > small { color: var(--user-muted); font-size: 12px; }
+.dash-scope .user-order-footer > div > strong { color: var(--user-muted); font-size: 12px; }
 .dash-scope .user-order-footer > div > strong b { margin-left: 8px; color: var(--user-wine); font-size: 13px; }
-.dash-scope .user-cancel-order,.dash-scope .user-cancel-edit { padding: 9px 12px; border: 1px solid var(--user-line); border-radius: 999px; background: transparent; color: #975b69; font: 700 9px var(--sans, sans-serif); }
-.dash-scope .user-cancel-order:hover,.dash-scope .user-cancel-edit:hover { border-color: #b76c7b; background: #fbefef; }
+.dash-scope .user-cancel-order,.dash-scope .user-cancel-edit { padding: 9px 12px; border: 1px solid var(--user-line); border-radius: 999px; background: transparent; color: var(--wine); font: 700 12px var(--sans, sans-serif); }
+.dash-scope .user-cancel-order:hover,.dash-scope .user-cancel-edit:hover { border-color: #b76c7b; background: var(--blush); }
 .dash-scope .user-cancel-order:disabled { opacity: .55; cursor: wait; }
 .dash-scope .user-favorites-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
 .dash-scope .user-favorite-card { position: relative; overflow: hidden; border: 1px solid var(--user-line); border-radius: 13px; background: var(--user-card); }
 .dash-scope .user-favorite-card > img { display: block; width: 100%; height: 220px; object-fit: cover; transition: transform .45s ease; }
 .dash-scope .user-favorite-card:hover > img { transform: scale(1.035); }
 .dash-scope .user-favorite-info { display: grid; gap: 7px; padding: 15px; }
-.dash-scope .user-favorite-info .user-eyebrow { font-size: 8px; }
+.dash-scope .user-favorite-info .user-eyebrow { font-size: 12px; }
 .dash-scope .user-favorite-info h3 { overflow: hidden; margin: 0; color: var(--user-wine); font: 500 24px/1 var(--serif, Georgia, serif); text-overflow: ellipsis; white-space: nowrap; }
-.dash-scope .user-favorite-info > strong { color: var(--user-ink); font-size: 10px; }
-.dash-scope .user-favorite-card > button { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.75); border-radius: 50%; background: rgba(255,253,250,.92); color: #8b274a; box-shadow: 0 4px 14px rgba(40, 10, 25, .1); }
+.dash-scope .user-favorite-info > strong { color: var(--user-ink); font-size: 12px; }
+.dash-scope .user-favorite-card > button { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.75); border-radius: 50%; background: rgba(255,253,250,.92); color: var(--wine); box-shadow: 0 4px 14px rgba(40, 10, 25, .1); }
 .dash-scope .user-loyalty-view { display: grid; grid-template-columns: minmax(0, .95fr) minmax(310px, 1.05fr); align-items: start; gap: 15px; }
 .dash-scope .user-loyalty-card { overflow: hidden; border-radius: 17px; background: linear-gradient(135deg, #4d1431, #761d47 60%, #a95770); color: #fff; box-shadow: 0 18px 35px rgba(77, 20, 49, .16); }
 .dash-scope .user-loyalty-card-main { position: relative; min-height: 300px; display: flex; flex-direction: column; align-items: flex-start; padding: 27px; }
 .dash-scope .user-loyalty-card-main:after { content: ""; position: absolute; right: -52px; top: -42px; width: 210px; height: 210px; border: 1px solid rgba(255,255,255,.2); border-radius: 50%; box-shadow: 0 0 0 18px rgba(255,255,255,.035), 0 0 0 42px rgba(255,255,255,.025); }
 .dash-scope .user-loyalty-card-main .user-eyebrow { color: #f0c8d2; }
 .dash-scope .user-loyalty-icon { width: 53px; height: 53px; display: grid; place-items: center; margin-top: 32px; border: 1px solid rgba(255,255,255,.35); border-radius: 50%; color: #f4d1d6; }
-.dash-scope .user-loyalty-card-main h2 { margin: 10px 0 3px; font: 500 45px/.9 var(--serif, Georgia, serif); letter-spacing: .04em; }
-.dash-scope .user-loyalty-card-main > p:not(.user-eyebrow) { max-width: 280px; color: #f0dce1; font-size: 10px; line-height: 1.7; }
-.dash-scope .user-loyalty-card-foot { width: 100%; display: flex; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.24); color: #f8e9ed; font-size: 9px; font-weight: 750; letter-spacing: .08em; }
+.dash-scope .user-loyalty-card-main h2 { margin: 10px 0 3px; font: 500 45px/1.06 var(--serif, Georgia, serif); letter-spacing: .04em; }
+.dash-scope .user-loyalty-card-main > p:not(.user-eyebrow) { max-width: 280px; color: #f0dce1; font-size: 12px; line-height: 1.7; }
+.dash-scope .user-loyalty-card-foot { width: 100%; display: flex; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.24); color: #f8e9ed; font-size: 12px; font-weight: 750; letter-spacing: .08em; }
 .dash-scope .user-loyalty-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; padding: 17px 21px 19px; background: rgba(33, 7, 22, .2); }
 .dash-scope .user-loyalty-summary > div { display: grid; gap: 5px; padding: 10px 8px; }
 .dash-scope .user-loyalty-summary > div:last-child { grid-column: 1/-1; border-top: 1px solid rgba(255,255,255,.2); }
-.dash-scope .user-loyalty-summary small { color: #edced7; font-size: 9px; }
+.dash-scope .user-loyalty-summary small { color: #edced7; font-size: 12px; }
 .dash-scope .user-loyalty-summary strong { color: #fff; font: 500 21px var(--serif, Georgia, serif); }
-.dash-scope .user-loyalty-summary p { margin: 0; color: #f0dce1; font-size: 9px; }
+.dash-scope .user-loyalty-summary p { margin: 0; color: #f0dce1; font-size: 12px; }
 .dash-scope .user-tier-list { display: grid; gap: 0; }
 .dash-scope .user-tier-list .user-panel-heading { align-items: center; }
 .dash-scope .user-tier-list .user-panel-heading > svg { color: var(--user-wine); }
@@ -1786,36 +1786,36 @@
 .dash-scope .user-tier-row.active { opacity: 1; }
 .dash-scope .user-tier-row-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: #f5e8ea; color: var(--user-wine); }
 .dash-scope .user-tier-row-name { display: grid; gap: 4px; }
-.dash-scope .user-tier-row-name strong { color: var(--user-ink); font-size: 10px; letter-spacing: .06em; }
-.dash-scope .user-tier-row-name small { color: var(--user-muted); font-size: 9px; }
+.dash-scope .user-tier-row-name strong { color: var(--user-ink); font-size: 12px; letter-spacing: .06em; }
+.dash-scope .user-tier-row-name small { color: var(--user-muted); font-size: 12px; }
 .dash-scope .user-tier-row > b { color: var(--user-wine); font: 500 20px var(--serif, Georgia, serif); }
-.dash-scope .user-tier-row-state { color: var(--user-muted); font-size: 8px; text-align: right; white-space: nowrap; }
-.dash-scope .user-tier-row.active .user-tier-row-state { color: #4c8057; font-weight: 750; }
+.dash-scope .user-tier-row-state { color: var(--user-muted); font-size: 12px; text-align: right; white-space: nowrap; }
+.dash-scope .user-tier-row.active .user-tier-row-state { color: var(--success); font-weight: 750; }
 .dash-scope .user-profile-layout { display: grid; grid-template-columns: minmax(235px, .72fr) minmax(0, 1.28fr); align-items: start; gap: 15px; }
 .dash-scope .user-profile-card { padding: 24px; border: 1px solid var(--user-line); border-radius: 15px; background: var(--user-card); }
 .dash-scope .user-profile-card-heading { display: flex; align-items: center; gap: 14px; }
 .dash-scope .user-profile-card-heading h2 { margin: 5px 0; color: var(--user-wine); font: 500 25px/1 var(--serif, Georgia, serif); }
-.dash-scope .user-profile-card-heading > div > span { color: var(--user-muted); font-size: 9px; overflow-wrap: anywhere; }
+.dash-scope .user-profile-card-heading > div > span { color: var(--user-muted); font-size: 12px; overflow-wrap: anywhere; }
 .dash-scope .user-profile-divider { height: 1px; margin: 21px 0; background: var(--user-line); }
 .dash-scope .user-profile-note { display: grid; grid-template-columns: 20px 1fr; gap: 10px; align-items: start; margin-top: 14px; color: var(--user-wine); }
-.dash-scope .user-profile-note p { margin: 0; color: var(--user-muted); font-size: 10px; line-height: 1.65; }
+.dash-scope .user-profile-note p { margin: 0; color: var(--user-muted); font-size: 12px; line-height: 1.65; }
 .dash-scope .user-profile-form-panel { padding: clamp(20px, 3vw, 30px); }
-.dash-scope .user-secondary-button { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--user-line); border-radius: 999px; background: transparent; color: var(--user-wine); font: 700 9px var(--sans, sans-serif); }
+.dash-scope .user-secondary-button { display: inline-flex; align-items: center; gap: 7px; flex: 0 0 auto; min-height: 36px; padding: 0 12px; border: 1px solid var(--user-line); border-radius: 999px; background: transparent; color: var(--user-wine); font: 700 12px var(--sans, sans-serif); }
 .dash-scope .user-secondary-button:hover { background: rgba(117, 0, 60, .07); }
 .dash-scope .user-profile-details { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 23px; }
 .dash-scope .user-profile-detail { display: grid; gap: 7px; min-height: 72px; padding: 14px 0; border-top: 1px solid var(--user-line); }
-.dash-scope .user-profile-detail > span { color: var(--user-muted); font-size: 9px; font-weight: 700; letter-spacing: .04em; }
-.dash-scope .user-profile-detail > strong { color: var(--user-ink); font-size: 11px; font-weight: 650; overflow-wrap: anywhere; }
+.dash-scope .user-profile-detail > span { color: var(--user-muted); font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+.dash-scope .user-profile-detail > strong { color: var(--user-ink); font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
 .dash-scope .user-profile-form { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 15px; }
-.dash-scope .user-profile-form > label { display: grid; align-content: start; gap: 7px; min-width: 0; color: var(--user-ink); font-size: 10px; font-weight: 700; }
+.dash-scope .user-profile-form > label { display: grid; align-content: start; gap: 7px; min-width: 0; color: var(--user-ink); font-size: 12px; font-weight: 700; }
 .dash-scope .user-profile-form > label:nth-child(4) { grid-column: 1/-1; }
-.dash-scope .user-profile-form input,.dash-scope .user-profile-form textarea { width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid var(--user-line); border-radius: 9px; background: var(--user-bg); color: var(--user-ink); font: 500 11px var(--sans, sans-serif); transition: border-color .2s, box-shadow .2s; }
+.dash-scope .user-profile-form input,.dash-scope .user-profile-form textarea { width: 100%; min-width: 0; padding: 11px 12px; border: 1px solid var(--user-line); border-radius: 9px; background: var(--user-bg); color: var(--user-ink); font: 500 13px var(--sans, sans-serif); transition: border-color .2s, box-shadow .2s; }
 .dash-scope .user-profile-form input:focus,.dash-scope .user-profile-form textarea:focus { border-color: #b76778; box-shadow: 0 0 0 3px rgba(183, 103, 120, .12); outline: 0; }
 .dash-scope .user-profile-form textarea { min-height: 78px; resize: vertical; line-height: 1.55; }
 .dash-scope .user-readonly-field { position: relative; display: block; }
 .dash-scope .user-readonly-field input { padding-right: 37px; color: var(--user-muted); }
 .dash-scope .user-readonly-field svg { position: absolute; top: 50%; right: 12px; color: #6c8b70; transform: translateY(-50%); }
-.dash-scope .user-profile-form > label > small { color: var(--user-muted); font-size: 8px; font-weight: 500; }
+.dash-scope .user-profile-form > label > small { color: var(--user-muted); font-size: 12px; font-weight: 500; }
 .dash-scope .user-profile-actions { display: flex; align-items: center; gap: 11px; grid-column: 1/-1; margin-top: 4px; }
 .dash-scope .user-profile-actions .user-primary-button { min-height: 40px; }
 .dash-scope .user-profile-actions .user-cancel-edit { min-height: 38px; padding: 0 14px; }
@@ -1824,9 +1824,9 @@
 .dash-scope .user-guest-card::after { position: absolute; z-index: 0; inset: 0 0 0 auto; width: 43%; content: ""; border-radius: 0 25px 25px 0; background: linear-gradient(90deg, var(--user-card) 0%, rgba(255, 253, 250, .82) 17%, rgba(255, 253, 250, .10) 58%), url("/images/flowers/pion.jpeg") center 46% / cover no-repeat; }
 .dash-scope .user-guest-card > * { position: relative; z-index: 1; }
 .dash-scope .user-guest-card .user-back-link { padding: 0 14px; }
-.dash-scope .user-guest-flower { width: 56px; height: 56px; display: grid; place-items: center; margin: 27px 0 16px; border-radius: 50%; background: #f7e8e7; color: var(--user-wine); }
-.dash-scope .user-guest-card h1 { max-width: 58%; margin: 10px 0; color: var(--user-wine); font: 500 clamp(52px, 7vw, 76px)/.9 var(--serif, Georgia, serif); letter-spacing: -.06em; }
-.dash-scope .user-guest-card h1 em { color: #b76778; font-weight: 500; }
+.dash-scope .user-guest-flower { width: 56px; height: 56px; display: grid; place-items: center; margin: 27px 0 16px; border-radius: 50%; background: var(--blush); color: var(--user-wine); }
+.dash-scope .user-guest-card h1 { max-width: 58%; margin: 10px 0; color: var(--user-wine); font: 500 clamp(52px, 7vw, 76px)/1.06 var(--serif, Georgia, serif); letter-spacing: -.06em; }
+.dash-scope .user-guest-card h1 em { color: var(--wine); font-weight: 500; }
 .dash-scope .user-guest-card > p:not(.user-eyebrow) { max-width: min(420px, 58%); margin: 17px 0 23px; color: var(--user-muted); font-size: 13px; line-height: 1.75; }
 .dash-scope .user-guest-card .user-back-link,
 .dash-scope .user-guest-card .user-eyebrow,
@@ -1893,7 +1893,7 @@
 @media (max-width: 650px) {
   .dash-scope .user-dashboard.user-dashboard--guest { min-height: clamp(470px, calc(100dvh - 110px), 690px); padding: 18px 15px; }
   .dash-scope .user-guest-card { min-height: 420px; padding: 27px 24px; border-radius: 21px; }
-  .dash-scope .user-guest-card::after { inset: 0; width: 100%; border-radius: 20px; opacity: .25; background-image: linear-gradient(90deg, var(--user-card) 0%, rgba(255, 253, 250, .84) 44%, rgba(255, 253, 250, .38) 100%), url("/images/flowers/pion.jpeg"); }
+  .dash-scope .user-guest-card::after { inset: 0; width: 100%; border-radius: 20px; opacity: .16; background-image: linear-gradient(90deg, var(--user-card) 0%, rgba(255, 253, 250, .84) 44%, rgba(255, 253, 250, .38) 100%), url("/images/flowers/pion.jpeg"); }
   .dash-scope .user-guest-card h1,
   .dash-scope .user-guest-card > p:not(.user-eyebrow),
   .dash-scope .user-guest-card .user-back-link,
@@ -1905,7 +1905,7 @@
   .dash-scope .user-content { padding: 21px 15px 38px; }
   .dash-scope .user-brand { margin-top: 12px; }
   .dash-scope .user-identity { padding-top: 9px; }
-  .dash-scope .user-sidebar .user-nav button { min-height: 36px; gap: 7px; padding: 0 9px; font-size: 10px; }
+  .dash-scope .user-sidebar .user-nav button { min-height: 36px; gap: 7px; padding: 0 9px; font-size: 12px; }
   .dash-scope .user-stat-grid { gap: 8px; }
   .dash-scope .user-stat-card { min-height: 132px; padding: 14px; }
   .dash-scope .user-stat-card > small { top: 22px; left: 57px; }

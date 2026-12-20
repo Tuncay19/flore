@@ -10,10 +10,8 @@ Florè Bakı üçün fərdi gül seçim və sifariş platformasıdır. Müştər
 - Axtarış, əhval filtrləri, sevimlilər və səbət
 - Giriş və qeydiyyat interfeysi
 - Xidmətlər, dekor, çatdırılma və özəl günlər bölmələri
-- AI Buket Studiyası: strukturlaşdırılmış gül planı, stil/forma/qablaşdırma seçimləri, düzəlişlər və sifarişə əlavə etmə
-- Server tərəfdə buket planı üçün yoxlama və generasiya sorğularına limit
-
-> AI preview şəkli yalnız serverdə image-generation provider konfiqurasiya ediləndə yaradılır. Provider qoşulmayıbsa, strukturlaşdırılmış buket planı işləyir, amma real AI şəkli yaradılmır. Şəkildəki çiçək sayı real sifariş siyahısını əvəz etmir.
+- Buket studiyası: strukturlaşdırılmış gül planı, stil/forma/qablaşdırma seçimləri, düzəlişlər və sifarişə əlavə etmə
+- Serverdə buket planının yoxlanması və sifarişdə gül növləri ilə miqdarların tutuşdurulması
 
 ## Lokal işə salma
 
@@ -46,8 +44,9 @@ Vite adətən `http://localhost:5173` ünvanında açılır. Frontend `/api` sor
 
 ## Konfiqurasiya
 
+Mövcud bazada server ilk açılışda `bouquet_plans` cədvəlindən köhnə şəkil ünvanı və xidmət statusu sütunlarını silir. Planlar, gül siyahıları və sifariş əlaqələri qalır. Bu keçid üçün SQLite 3.35 və ya daha yeni versiyadan, yaxud PostgreSQL-dən istifadə edin.
+
 - Google girişi üçün `frontend/.env.example` faylındakı `VITE_GOOGLE_CLIENT_ID` və `BackEnd/.env.example` faylındakı `GOOGLE_CLIENT_ID` eyni Google OAuth Web client ID olmalıdır.
-- AI preview üçün `AI_IMAGE_PROVIDER_URL` və `AI_IMAGE_API_KEY` yalnız `BackEnd/.env` daxilində qurulmalıdır. Açarı frontend-ə yazmayın.
 - Ödəniş inteqrasiyası konfiqurasiya edilməyib; sifariş axınını canlı ödəniş kimi təqdim etməyin.
 - `.env` fayllarını və real açarları GitHub-a göndərməyin. `.env.example` faylları yalnız nümunə dəyərlər saxlayır.
 

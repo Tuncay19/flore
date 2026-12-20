@@ -41,7 +41,9 @@ export async function refreshCatalog(force = false) {
       name: p.name,
       price: p.price,
       image: imageUrl(p.image),
-      colors: [], // şirkət məhsullarında rəng seçimi yoxdur; rəng filtri aktiv olanda görünmürlər
+      palette: "",
+      story: "",
+      moods: [],
     }));
     listeners.forEach((l) => l());
   } catch {

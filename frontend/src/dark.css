@@ -1,97 +1,67 @@
-/* Tünd rejim. <html data-theme="dark"> olanda işləyir; açıq rejimə təsir etmir. */
+/* Ümumi mətn və idarəetmə qaydaları hər iki mövzuda eyni rəng dəyişənlərindən istifadə edir. */
+body { line-height: 1.5; }
+.app-shell :is(.checkout-fields label, .order-summary label, .summary-item small, .price-breakdown span, .mini-counter b, .summary-counter b), .auth-modal label { font-size: 14px; }
+.app-shell .summary-item span b { font-weight: 600; font-size: 22px; }
+:where(h1, h2, h3) { line-height: 1.12; }
+:where(button, input, select, textarea) { line-height: 1.4; }
+:where(p, li, label, h1, h2, h3, button) { overflow-wrap: anywhere; }
+:where(button, input, textarea, select, summary):focus-visible {
+  outline: 2px solid var(--wine);
+  outline-offset: 3px;
+}
+:where(footer, .assistant-banner, .subscription-panel, .service-cta) button:focus-visible {
+  outline-color: #fff;
+}
+:where(input, select, textarea) { accent-color: var(--wine-solid); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+select option { background: var(--paper); color: var(--ink); }
+:where(button:disabled) { cursor: not-allowed; }
+.app-shell :is(input, textarea, select):not([type="range"],[type="checkbox"],[type="radio"],.locale-picker select),
+.dash-scope :is(input, textarea, select):not([type="range"],[type="checkbox"],[type="radio"]) {
+  color: var(--ink);
+  font-size: 16px;
+}
+.app-shell .locale-picker select { font-size: 13px; }
+.app-shell .primary { font-weight: 700; font-size: 15px; }
+.app-shell .flower-story { line-height: 1.55; font-size: 14px; }
+.app-shell .counter button { width: 36px; height: 36px; }
+.app-shell .counter button:hover { background: var(--wine-solid); color: white; }
+.app-shell .summary-item { grid-template-columns: 48px minmax(0, 1fr) auto; }
+@media (max-width: 420px) {
+  .app-shell .summary-counter { grid-column: 2 / -1; width: fit-content; }
+  .app-shell .summary-item strong { grid-row: 1; }
+}
+.app-shell .product-detail p { font-size: 16px; }
+.app-shell .product-detail h2 { line-height: 1.13; }
+.app-shell .product-detail > div { min-width: 0; }
+.app-shell .search { min-width: 0; flex-shrink: 0; }
+.app-shell .mood-row { min-width: 0; }
+.app-shell .catalog-note .inline-link:hover { color: var(--wine-dark); }
+.app-shell .delivery-art span, .app-shell .delivery-art svg { color: #ffebf0; }
+.app-shell .service-cta .primary:hover { background: var(--wine-solid); color: white; }
+.app-shell footer .footer-label { color: #ffd2dd; }
+.app-shell footer button:hover { color: white; text-decoration: underline; }
+.auth-modal .auth-field-error { color: var(--error); }
+.auth-modal :is(input,select) { font-size: 16px; }
+.auth-modal .auth-close { background: var(--paper); color: var(--wine); }
+.auth-modal .auth-close:hover { color: white; background: var(--wine-solid); }
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --wine: #f2a7c6; /* mətn və vurğu rəngi (tünd fonda açıq) */
-  --wine-solid: #8c1352; /* düymə və nişan fonları (üzərində ağ yazı) */
-  --blush: #2a1a25;
-  --ivory: #171018;
-  --ink: #f3e7ed;
-  --surface: #221620;
-  --muted: #c9aebb;
-  --line: rgba(243, 231, 237, 0.22);
-}
-
-/* Fonu var(--wine) olan elementlər: tünd rejimdə fon tünd qalır, yazı ağdır */
-:root[data-theme="dark"] .bag b,
-:root[data-theme="dark"] .primary,
-:root[data-theme="dark"] .map span,
-:root[data-theme="dark"] .toast,
-:root[data-theme="dark"] .quantity button:hover,
-:root[data-theme="dark"] .lang-switch button.on,
-:root[data-theme="dark"] .nav-count,
-:root[data-theme="dark"] .heart.on,
-:root[data-theme="dark"] .chip.on,
-:root[data-theme="dark"] .signin {
-  background: var(--wine-solid);
-  color: #fff;
-}
-:root[data-theme="dark"] .chip.on,
-:root[data-theme="dark"] .signin {
-  border-color: var(--wine-solid);
-}
-
-/* Ağ fonlu səthlər */
-:root[data-theme="dark"] .flower-card,
-:root[data-theme="dark"] .quantity button,
-:root[data-theme="dark"] .form-card,
-:root[data-theme="dark"] .summary,
-:root[data-theme="dark"] .filters,
-:root[data-theme="dark"] .auth-reason {
-  background: var(--surface) !important;
-}
-:root[data-theme="dark"] .flower-card {
-  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.45) !important;
-}
-:root[data-theme="dark"] .heart {
-  background: rgba(23, 16, 24, 0.88);
-}
-
-/* Sabit rənglə yazılmış mətn, xətt və fonlar */
-:root[data-theme="dark"] .flower-card p,
-:root[data-theme="dark"] .result-count,
-:root[data-theme="dark"] .no-results small,
-:root[data-theme="dark"] .summary small {
-  color: var(--muted) !important;
-}
-:root[data-theme="dark"] .selection li,
-:root[data-theme="dark"] .summary > p {
-  border-bottom-color: var(--line);
-}
-:root[data-theme="dark"] .chip,
-:root[data-theme="dark"] .chip i {
+html[data-theme="dark"] .dash-scope :is(input:not([type="checkbox"],[type="radio"]),select,textarea) {
+  background-color: var(--paper);
+  color: var(--ink);
   border-color: var(--line);
 }
-:root[data-theme="dark"] .map {
-  background: #1f3326;
+html[data-theme="dark"] .dash-scope :is(.company-upload-area,.user-welcome-orbit,.user-order-dot) {
+  background: var(--blush);
+  color: var(--wine);
 }
-
-/* Giriş sahələri (kabinet və panellər istisnadır: onlar aşağıdakı filter ilə çevrilir) */
-:root[data-theme="dark"] input:not([type="radio"]):not([type="checkbox"]):not([type="range"]):not(.dash-scope *),
-:root[data-theme="dark"] textarea:not(.dash-scope *),
-:root[data-theme="dark"] select:not(.dash-scope *) {
-  background: var(--surface);
+html[data-theme="dark"] .dash-scope .company-register-message {
+  background: var(--blush);
   color: var(--ink);
 }
-:root[data-theme="dark"] input:not(.dash-scope *)::placeholder,
-:root[data-theme="dark"] textarea:not(.dash-scope *)::placeholder {
-  color: var(--muted);
-  opacity: 0.8;
-}
-
-/* Kabinet və panellər (öz CSS-i açıq rəngli sabit dəyərlərlə yazılıb):
-   rənglər çevrilir, şəkillər isə yenidən çevrilərək öz rənginə qayıdır */
-:root[data-theme="dark"] .dash-scope {
-  /* dəyişənlər açıq dəyərlərə qaytarılır: rənglər yalnız filter ilə bir dəfə çevrilsin */
-  --wine: #75003c;
-  --blush: #f9dfdf;
-  --ivory: #fffaf7;
-  --ink: #29151e;
-  filter: invert(0.92) hue-rotate(180deg);
-}
-:root[data-theme="dark"] .dash-scope img,
-:root[data-theme="dark"] .dash-scope video {
-  filter: invert(0.92) hue-rotate(180deg);
+@media (max-width: 650px) {
+  .app-shell .product-detail h2 { font-size: clamp(21px, 5.6vw, 25px); }
+  .app-shell .mood-row { margin-right: 0; }
 }
 
 /* Rejim düyməsi */
@@ -106,7 +76,7 @@
   place-items: center;
   border: 1px solid var(--wine);
   border-radius: 50%;
-  background: var(--ivory);
+  background: var(--paper);
   color: var(--wine);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   cursor: pointer;

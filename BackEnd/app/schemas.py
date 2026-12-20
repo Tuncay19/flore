@@ -1,5 +1,4 @@
-from datetime import timezone
-from datetime import datetime
+from datetime import date, datetime, timezone
 from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator, model_validator
@@ -243,23 +242,14 @@ class BouquetPlanOut(BaseModel):
     color_tone: str | None
     ribbon_color: str | None
     latest_instruction: str | None
-    preview_url: str | None
-    provider_status: str
     created_at: UtcDatetime
     updated_at: UtcDatetime
-
-
-class BouquetPreviewOut(BaseModel):
-    provider_status: str
-    preview_url: str | None
-    message: str
 
 
 class BouquetPlanVersionOut(BaseModel):
     id: int
     reason: str
     created_at: UtcDatetime
-    preview_url: str | None
     style: BouquetStyle
     shape: BouquetShape
     wrapping: BouquetWrapping

@@ -98,7 +98,7 @@ class Order(Base):
     discount_minor: Mapped[int] = mapped_column(Integer, default=0)
     total_minor: Mapped[int] = mapped_column(Integer, default=0)
     loyalty_level: Mapped[str | None] = mapped_column(String(20), nullable=True)
-    # AI Buket Studiyasındakı strukturlaşdırılmış planın identifikatoru.
+    # Buket studiyasındakı strukturlaşdırılmış planın identifikatoru.
     bouquet_plan_id: Mapped[str | None] = mapped_column(String(36), nullable=True, index=True)
     status: Mapped[str] = mapped_column(String(20), default="request")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
@@ -123,7 +123,7 @@ class OrderItem(Base):
 
 
 class BouquetPlan(Base):
-    """Selected flowers stay authoritative; an image is only an optional preview."""
+    """Selected flowers and preparation instructions for the florist."""
 
     __tablename__ = "bouquet_plans"
 
@@ -138,14 +138,12 @@ class BouquetPlan(Base):
     color_tone: Mapped[str | None] = mapped_column(String(40), nullable=True)
     ribbon_color: Mapped[str | None] = mapped_column(String(40), nullable=True)
     latest_instruction: Mapped[str | None] = mapped_column(Text, nullable=True)
-    preview_url: Mapped[str | None] = mapped_column(String(1000), nullable=True)
-    provider_status: Mapped[str] = mapped_column(String(40), default="configuration_required")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
 
 
 class BouquetPlanVersion(Base):
-    """Recoverable plan snapshots; a generated image never replaces the order spec."""
+    """Recoverable snapshots of the bouquet plan."""
 
     __tablename__ = "bouquet_plan_versions"
 

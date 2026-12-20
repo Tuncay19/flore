@@ -17,8 +17,6 @@ export type BouquetPlan = {
   color_tone: string | null;
   ribbon_color: string | null;
   latest_instruction: string | null;
-  preview_url: string | null;
-  provider_status: string;
   created_at: string;
   updated_at: string;
 };
@@ -27,7 +25,6 @@ export type BouquetPlanVersion = {
   id: number;
   reason: string;
   created_at: string;
-  preview_url: string | null;
   style: BouquetStyle;
   shape: BouquetShape;
   wrapping: BouquetWrapping;

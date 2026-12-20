@@ -4,8 +4,6 @@ import os
 from collections import defaultdict, deque
 from time import monotonic
 from typing import Literal
-from urllib import error as urlerror
-from urllib import request as urlrequest
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,7 +15,7 @@ from sqlalchemy import func, inspect, or_, select, text
 from sqlalchemy.orm import Session
 
 from . import models, schemas
-from .bouquet import build_plan, build_preview_prompt, refine_plan
+from .bouquet import build_plan, refine_plan
 from .database import Base, SessionLocal, engine, get_db
 from .deps import get_current_user, get_optional_user
 from .pricing import CATALOG, CATALOG_BY_ID, LOYALTY_LEVELS, calculate_quote, loyalty_for, next_loyalty_level
@@ -135,7 +133,7 @@ def _check_assistant_rate_limit(request: Request) -> None:
 
 
 def _check_bouquet_rate_limit(request: Request) -> None:
-    """Limit plan/preview operations without exposing a provider key to the client."""
+    """Limit bouquet planning and refinement requests."""
     address = request.client.host if request.client else "unknown"
     bucket = _bouquet_requests[address]
     now = monotonic()
@@ -146,17 +144,18 @@ def _check_bouquet_rate_limit(request: Request) -> None:
     bucket.append(now)
 
 
-def _normalise_bouquet_items(lines: list[schemas.BouquetItemIn]) -> list[dict[str, object]]:
+def _normalise_bouquet_items(lines: list[schemas.BouquetItemIn], db: Session) -> list[dict[str, object]]:
+    extra = _company_products([line.product_id for line in lines], db)
     quantities: dict[int, int] = {}
     for line in lines:
-        if line.product_id not in CATALOG_BY_ID:
+        if line.product_id not in CATALOG_BY_ID and line.product_id not in extra:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Seçilən güllərdən biri kataloqda tapılmadı.")
         quantities[line.product_id] = quantities.get(line.product_id, 0) + line.quantity
     if any(quantity > 99 for quantity in quantities.values()):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Bir gül üçün maksimum miqdar 99-dur.")
     return [
-        {"product_id": item.id, "name": item.name, "quantity": quantities[item.id]}
-        for item in CATALOG if item.id in quantities
+        {"product_id": pid, "name": CATALOG_BY_ID[pid].name if pid in CATALOG_BY_ID else extra[pid][0], "quantity": qty}
+        for pid, qty in quantities.items()
     ]
 
 
@@ -171,8 +170,6 @@ def _serialise_bouquet_plan(plan: models.BouquetPlan) -> dict[str, object]:
         "color_tone": plan.color_tone,
         "ribbon_color": plan.ribbon_color,
         "latest_instruction": plan.latest_instruction,
-        "preview_url": plan.preview_url,
-        "provider_status": plan.provider_status,
         "created_at": plan.created_at,
         "updated_at": plan.updated_at,
     }
@@ -188,8 +185,6 @@ def _bouquet_snapshot(plan: models.BouquetPlan) -> dict[str, object]:
         "color_tone": plan.color_tone,
         "ribbon_color": plan.ribbon_color,
         "latest_instruction": plan.latest_instruction,
-        "preview_url": plan.preview_url,
-        "provider_status": plan.provider_status,
     }
 
 
@@ -209,7 +204,6 @@ def _serialise_bouquet_version(version: models.BouquetPlanVersion) -> dict[str, 
         "id": version.id,
         "reason": version.reason,
         "created_at": version.created_at,
-        "preview_url": snapshot["preview_url"],
         "style": snapshot["style"],
         "shape": snapshot["shape"],
         "wrapping": snapshot["wrapping"],
@@ -398,7 +392,7 @@ def assistant_recommend(data: schemas.AssistantIn, request: Request):
     return schemas.AssistantOut(provider_status="rule_based", disclaimer="Xarici AI provider hələ konfiqurasiya edilməyib; seçim yalnız təsdiqlənmiş kataloq qiymətləri ilə hesablanır.", total_minor=data.budget * 100 - remaining, items=items)
 
 
-# ------------------------ AI BOUQUET STUDIO -------------------------
+# ------------------------ BOUQUET PLANS -------------------------
 
 @app.post("/bouquet-plans", response_model=schemas.BouquetPlanOut, status_code=201)
 def create_bouquet_plan(
@@ -408,7 +402,7 @@ def create_bouquet_plan(
     db: Session = Depends(get_db),
 ):
     _check_bouquet_rate_limit(request)
-    items = _normalise_bouquet_items(data.items)
+    items = _normalise_bouquet_items(data.items, db)
     structured_plan = build_plan(items, data.style, data.shape, data.wrapping, data.color_tone, data.ribbon_color)
     plan = models.BouquetPlan(
         user_id=current_user.id if current_user else None,
@@ -419,7 +413,6 @@ def create_bouquet_plan(
         wrapping=data.wrapping,
         color_tone=data.color_tone,
         ribbon_color=data.ribbon_color,
-        provider_status="configuration_required",
     )
     db.add(plan)
     db.flush()
@@ -453,9 +446,6 @@ def refine_bouquet_plan(
     saved.color_tone, saved.ribbon_color = tone, ribbon
     saved.latest_instruction = data.instruction.strip()
     saved.plan_json = json.dumps(structured_plan, ensure_ascii=False)
-    # A previous image no longer represents the edited plan.
-    saved.preview_url = None
-    saved.provider_status = "configuration_required"
     db.commit()
     db.refresh(saved)
     return _serialise_bouquet_plan(saved)
@@ -507,67 +497,9 @@ def restore_bouquet_plan_version(
     saved.color_tone = snapshot["color_tone"]
     saved.ribbon_color = snapshot["ribbon_color"]
     saved.latest_instruction = snapshot["latest_instruction"]
-    saved.preview_url = snapshot["preview_url"]
-    saved.provider_status = snapshot["provider_status"]
     db.commit()
     db.refresh(saved)
     return _serialise_bouquet_plan(saved)
-
-
-@app.post("/bouquet-plans/{plan_id}/preview", response_model=schemas.BouquetPreviewOut)
-def generate_bouquet_preview(
-    plan_id: str,
-    request: Request,
-    current_user: models.User | None = Depends(get_optional_user),
-    db: Session = Depends(get_db),
-):
-    """Run a configured server-side image endpoint; never expose its secret to the browser.
-
-    The configured endpoint must accept {prompt, size} JSON and return image_url,
-    url, or data[0].url. Without that explicit server configuration, this endpoint
-    returns a truthful setup state rather than a fabricated visual preview.
-    """
-    _check_bouquet_rate_limit(request)
-    saved = _get_bouquet_plan(plan_id, current_user, db)
-    provider_url = os.getenv("AI_IMAGE_PROVIDER_URL")
-    provider_key = os.getenv("AI_IMAGE_API_KEY")
-    if not provider_url or not provider_key:
-        saved.preview_url = None
-        saved.provider_status = "configuration_required"
-        db.commit()
-        return schemas.BouquetPreviewOut(
-            provider_status="configuration_required",
-            preview_url=None,
-            message="Vizual preview üçün image-generation provider konfiqurasiyası tələb olunur.",
-        )
-
-    items = json.loads(saved.items_json)
-    structured_plan = json.loads(saved.plan_json)
-    prompt = build_preview_prompt(items, structured_plan, saved.style, saved.shape, saved.wrapping, saved.color_tone, saved.ribbon_color)
-    outgoing = urlrequest.Request(
-        provider_url,
-        data=json.dumps({"prompt": prompt, "size": "1024x1024"}).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Authorization": f"Bearer {provider_key}"},
-        method="POST",
-    )
-    try:
-        with urlrequest.urlopen(outgoing, timeout=25) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-        image_url = payload.get("image_url") or payload.get("url")
-        if not image_url and isinstance(payload.get("data"), list) and payload["data"]:
-            image_url = payload["data"][0].get("url")
-        if not isinstance(image_url, str) or not image_url.startswith(("https://", "http://")):
-            raise ValueError("Provider istifadə oluna bilən şəkil ünvanı qaytarmadı.")
-    except (urlerror.URLError, TimeoutError, ValueError, json.JSONDecodeError) as error:
-        saved.provider_status = "failed"
-        db.commit()
-        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Vizual preview hazırda yaradıla bilmədi. Bir az sonra yenidən cəhd edin.") from error
-
-    _record_bouquet_version(db, saved, "Preview yenilənmədən əvvəl")
-    saved.preview_url = image_url
-    saved.provider_status = "generated"
-    db.commit()
-    return schemas.BouquetPreviewOut(provider_status="generated", preview_url=image_url, message="Vizual preview yeniləndi.")
 
 
 @app.post("/pricing/quote", response_model=schemas.QuoteOut)
@@ -621,7 +553,6 @@ def my_smart_orders(current_user: models.User = Depends(get_current_user), db: S
 
 @app.get("/admin/bouquet-orders")
 def admin_bouquet_orders(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Admin-facing data contract for the future operations panel."""
     if not current_user.is_admin:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Bu əməliyyat yalnız əməkdaşlar üçündür")
     plans = db.scalars(select(models.BouquetPlan).where(models.BouquetPlan.order_id.is_not(None)).order_by(models.BouquetPlan.updated_at.desc())).all()
@@ -632,9 +563,10 @@ def admin_bouquet_orders(current_user: models.User = Depends(get_current_user), 
             "style": plan.style,
             "shape": plan.shape,
             "wrapping": plan.wrapping,
+            "color_tone": plan.color_tone,
+            "ribbon_color": plan.ribbon_color,
+            "latest_instruction": plan.latest_instruction,
             "items": json.loads(plan.items_json),
-            "preview_url": plan.preview_url,
-            "provider_status": plan.provider_status,
         }
         for plan in plans
     ]

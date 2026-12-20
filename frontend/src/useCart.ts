@@ -25,7 +25,9 @@ function toCartItems(server: ServerCart): CartItem[] {
       name: it.name,
       price: it.unit_price,
       image: imageUrl(it.image_url),
-      colors: [],
+      palette: "",
+      story: "",
+      moods: [],
     };
     out.push({ ...flower, quantity: it.quantity });
   }

@@ -232,7 +232,7 @@ export default function UserDashboard({
           <p className="user-eyebrow">FLORÈ ŞƏXSİ MƏKANI</p>
           <h1>Seçimlərin<br /><em>bir yerdə.</em></h1>
           <p>Sifarişlərini, sevimli güllərini və şəxsi məlumatlarını görmək üçün hesabına daxil ol.</p>
-          <button className="user-primary-button" onClick={openAuth}>Daxil ol <ArrowRight size={17} /></button>
+          <button className="user-primary-button" onClick={() => openAuth()}>Daxil ol <ArrowRight size={17} /></button>
         </section>
       </div>
     );

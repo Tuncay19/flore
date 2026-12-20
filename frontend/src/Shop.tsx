@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { ArrowRight, Search } from "lucide-react";
-import { COLORS, type Color, type Flower } from "./data";
+import type { Flower } from "./data";
 import { useCatalog } from "./catalog";
 import type { CartItem, View } from "./types";
 import { useLang } from "./i18n";
@@ -8,6 +8,17 @@ import { useFavorites } from "./favorites";
 import { money } from "./format";
 import type { Key } from "./locales";
 import FlowerCard from "./FlowerCard";
+
+const COLORS = [
+  { id: "red", hex: "#b42845", name: "qırmızı" },
+  { id: "pink", hex: "#efa7bc", name: "çəhrayı" },
+  { id: "white", hex: "#ffffff", name: "ağ" },
+  { id: "yellow", hex: "#f4da66", name: "sarı" },
+  { id: "orange", hex: "#ff9958", name: "narıncı" },
+  { id: "purple", hex: "#934b9c", name: "bənövşəyi" },
+  { id: "blue", hex: "#5d88c6", name: "mavi" },
+] as const;
+type Color = typeof COLORS[number]["id"];
 
 type Sort = "default" | "priceAsc" | "priceDesc" | "name";
 const SORTS: { id: Sort; key: Key }[] = [
@@ -56,7 +67,7 @@ export default function Shop({ cart, change, go }: Props) {
         needle === "" ||
         flower(f).toLocaleLowerCase(locale).includes(needle) ||
         f.name.toLocaleLowerCase(locale).includes(needle);
-      const byColor = colors.length === 0 || f.colors.some((c) => colors.includes(c));
+      const byColor = colors.length === 0 || COLORS.some((c) => colors.includes(c.id) && f.palette.toLocaleLowerCase("az").includes(c.name));
       const byPrice = f.price <= maxPrice;
       const byFav = !onlyFav || ids.has(f.id);
       return byText && byColor && byPrice && byFav;

@@ -122,7 +122,18 @@ def _migrate_company_products(engine: Engine) -> None:
         conn.execute(text("DROP TABLE company_products"))
 
 
+def _retire_bouquet_image_columns(engine: Engine) -> None:
+    # Köhnə provider_status sütunu NOT NULL idi və verilənlər bazasında standart
+    # dəyəri yox idi. Sütun qalarsa, yeni planları saxlamaq mümkün olmayacaq.
+    columns = _columns(engine, "bouquet_plans") or set()
+    with engine.begin() as conn:
+        for column in ("provider_status", "preview_url"):
+            if column in columns:
+                conn.execute(text(f"ALTER TABLE bouquet_plans DROP COLUMN {column}"))
+
+
 def ensure_columns(engine: Engine) -> None:
+    _retire_bouquet_image_columns(engine)
     _rebuild_orders_if_old(engine)
     _rebuild_cart_if_old(engine)
     inspector = inspect(engine)
