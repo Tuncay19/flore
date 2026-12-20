@@ -1,4 +1,5 @@
-from datetime import date, datetime, timezone
+from datetime import timezone
+from datetime import date, datetime
 from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator, model_validator
@@ -15,7 +16,7 @@ class RegisterIn(BaseModel):
     email: EmailStr
     phone: str | None = Field(default=None, max_length=30)
     country_code: str | None = Field(default=None, max_length=8)
-    birth_date: str | None = Field(default=None, max_length=10)
+    birth_date: date | None = None
     password: str = Field(min_length=8, max_length=72)
 
 
@@ -34,7 +35,7 @@ class UserOut(BaseModel):
     email: EmailStr
     phone: str | None
     country_code: str | None
-    birth_date: str | None
+    birth_date: date | None
     address: str | None = None
     loyalty_level: str = "silver"
     is_admin: bool
@@ -63,7 +64,7 @@ class ProfileUpdate(BaseModel):
     full_name: str | None = Field(default=None, min_length=2, max_length=100)
     phone: str | None = Field(default=None, max_length=30)
     address: str | None = Field(default=None, max_length=255)
-    birth_date: str | None = Field(default=None, max_length=10)
+    birth_date: date | None = None
 
 
 class TokenOut(BaseModel):
@@ -242,14 +243,23 @@ class BouquetPlanOut(BaseModel):
     color_tone: str | None
     ribbon_color: str | None
     latest_instruction: str | None
+    preview_url: str | None
+    provider_status: str
     created_at: UtcDatetime
     updated_at: UtcDatetime
+
+
+class BouquetPreviewOut(BaseModel):
+    provider_status: str
+    preview_url: str | None
+    message: str
 
 
 class BouquetPlanVersionOut(BaseModel):
     id: int
     reason: str
     created_at: UtcDatetime
+    preview_url: str | None
     style: BouquetStyle
     shape: BouquetShape
     wrapping: BouquetWrapping
