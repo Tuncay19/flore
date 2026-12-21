@@ -1,6 +1,7 @@
 import { createContext, FormEvent, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowUpRight, Check, X } from "lucide-react";
-import { api, type TokenOut, type User } from "./api";
+import { useToast } from "./toast";
+import { api, ApiError, type TokenOut, type User } from "./api";
 import GoogleButton, { googleLoginAvailable } from "./GoogleButton";
 
 type AuthState = {
@@ -21,16 +22,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState(() => localStorage.getItem("token") || "");
   const [authOpen, setAuthOpen] = useState(false);
+  const toast = useToast();
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || user) return;
+    let cancelled = false;
     api<User>("/auth/me", { token })
-      .then(setUser)
-      .catch(() => {
-        localStorage.removeItem("token");
-        setToken("");
+      .then(profile => { if (!cancelled) setUser(profile); })
+      .catch(error => {
+        if (cancelled) return;
+        if (error instanceof ApiError && [401, 403].includes(error.status)) {
+          localStorage.removeItem("token");
+          setToken("");
+          toast("Sessiya bitib. Yenidən daxil olun.");
+        } else {
+          toast("Hesab yüklənmədi. Bağlantını yoxlayıb səhifəni yeniləyin.");
+        }
       });
-  }, []);
+    return () => { cancelled = true; };
+  }, [token, user, toast]);
 
   const setSession = useCallback((session: TokenOut) => {
     localStorage.setItem("token", session.access_token);
@@ -71,12 +81,14 @@ function validate(tab: Tab, data: Record<string, string>): FieldErrors {
   if (tab === "register" && data.full_name.trim().length < 2) errors.full_name = "Ad və soyad ən azı 2 simvol olmalıdır.";
   if (!emailPattern.test(data.email.trim())) errors.email = "Düzgün e-poçt ünvanı yazın.";
   if (data.password.length < 8) errors.password = "Parol ən azı 8 simvol olmalıdır.";
+  if (new TextEncoder().encode(data.password).length > 72) errors.password = "Şifrə 72 baytdan uzun ola bilməz.";
   if (tab === "register" && data.password !== data.password_confirm) errors.password_confirm = "Parollar eyni olmalıdır.";
   if (data.phone && !/^[0-9\s()-]{7,18}$/.test(data.phone.trim())) errors.phone = "Telefon nömrəsini düzgün formatda yazın.";
   return errors;
 }
 
 export function AuthModal({ open, close, onSession, registerCompany }: Props) {
+  const [recover, setRecover] = useState(false);
   const [tab, setTab] = useState<Tab>("login");
   const [message, setMessage] = useState<Message>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -94,6 +106,7 @@ export function AuthModal({ open, close, onSession, registerCompany }: Props) {
     setBusy(false);
     setMessage(null);
     setErrors({});
+    setRecover(false);
     closeRef.current();
   }, []);
 
@@ -218,6 +231,7 @@ export function AuthModal({ open, close, onSession, registerCompany }: Props) {
         <div className="auth-form-panel">
           <button className="auth-close" type="button" onClick={requestClose} aria-label="Bağla"><X size={19} /></button>
           <p className="auth-eyebrow">FLORÈ HESAB</p>
+          {recover ? <PasswordRecovery back={() => { setRecover(false); switchTab("login"); }} /> : <>
           <h2 id="auth-title">{tab === "login" ? "Yenidən xoş gəldin." : "Hesabını yarat."}</h2>
           <p className="auth-intro">{tab === "login" ? "Sevimlilərinə, sifarişlərinə və xüsusi günlərinə qayıt." : "Seçimlərini və xüsusi günlərini bir yerdə saxla."}</p>
 
@@ -231,6 +245,7 @@ export function AuthModal({ open, close, onSession, registerCompany }: Props) {
             Şirkət kimi qeydiyyat <ArrowUpRight size={16} />
           </button>}
 
+          {googleLoginAvailable ? <><GoogleButton onSuccess={(session) => { onSession(session); requestClose(); }} onError={(text) => setMessage({ tone: "error", text })} /><div className="auth-or"><span>və ya</span></div></> : <p className="auth-google-note">Google ilə giriş hazırda əlçatan deyil.</p>}
           <form id="auth-form" key={tab} onSubmit={submit} noValidate aria-labelledby={tab === "login" ? "login-tab" : "register-tab"}>
             {tab === "register" && <label>Ad, soyad
               <input ref={firstFieldRef} name="full_name" autoComplete="name" {...fieldState("full_name")} />
@@ -255,18 +270,66 @@ export function AuthModal({ open, close, onSession, registerCompany }: Props) {
               <input name="password_confirm" type="password" autoComplete="new-password" {...fieldState("password_confirm")} />
               {errors.password_confirm && <span id="password_confirm-error" className="auth-field-error">{errors.password_confirm}</span>}
             </label>}
+            {tab === "login" && <button type="button" className="forgot-link" disabled={busy}
+              onClick={() => setRecover(true)}>Şifrəni unutdum</button>}
             <button className="primary auth-submit" disabled={busy}>{busy ? (tab === "login" ? "Daxil olunur…" : "Hesab yaradılır…") : <>{tab === "login" ? "Daxil ol" : "Qeydiyyatdan keç"}<ArrowUpRight size={17} /></>}</button>
           </form>
 
           {message && <p className={`auth-message ${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>{message.tone === "success" && <Check size={16} />}{message.text}</p>}
 
-          {googleLoginAvailable ? <><div className="auth-or"><span>və ya</span></div><GoogleButton onSuccess={(session) => { onSession(session); requestClose(); }} onError={(text) => setMessage({ tone: "error", text })} /></> : <p className="auth-google-note">Google ilə giriş hazırda əlçatan deyil.</p>}
+          </>}
         </div>
         <aside className="auth-floral" aria-hidden="true">
           <img src="/images/flowers/pion.jpeg" alt="" />
-          <div><span>Florè</span><b>Hər hədiyyənin<br />öz dili var.</b><em>BAKI · ÇİÇƏK ATELYELİESİ</em></div>
+          <div><span>Florè</span><b>Hər hədiyyənin<br />öz dili var.</b><em>BAKI · ÇİÇƏK ATELYESİ</em></div>
         </aside>
       </section>
     </div>
   );
+}
+
+function PasswordRecovery({ back }: { back: () => void }) {
+  const [email, setEmail] = useState("");
+  const [step, setStep] = useState<"send" | "confirm" | "done">("send");
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const data = new FormData(e.currentTarget);
+    setPending(true);
+    setError("");
+    try {
+      const sending = step === "send";
+      const result = await api<{ message: string }>(sending ? "/auth/forgot-password" : "/auth/reset-password", {
+        method: "POST", body: sending ? { email } : { email, code: data.get("code"), password: data.get("password") },
+      });
+      setMessage(result.message);
+      setStep(sending ? "confirm" : "done");
+    } catch (err) {
+      setError((err instanceof Error && err.message) || "Məlumatları və internet bağlantısını yoxlayın.");
+    } finally { setPending(false); }
+  }
+
+  return <>
+    <h2 id="auth-title">Şifrəni bərpa et</h2>
+    <p className="auth-intro" role="status">{message || "Hesabınıza bağlı e-poçt ünvanını yazın."}</p>
+    {step !== "done" && <form onSubmit={submit} key={step}>
+      <label>E-poçt<input type="email" autoComplete="email" autoFocus={step === "send"} required
+        value={email} readOnly={step === "confirm"} onChange={e => setEmail(e.target.value)}/></label>
+      {step === "confirm" && <>
+        <label>Bərpa kodu<input name="code" inputMode="numeric" autoComplete="one-time-code" autoFocus
+          required pattern="[0-9]{8}" maxLength={8} placeholder="8 rəqəm" /></label>
+        <label>Yeni şifrə<input name="password" type="password" autoComplete="new-password" required
+          minLength={8} maxLength={72} placeholder="Ən azı 8 simvol"/></label>
+      </>}
+      <button disabled={pending} className="primary auth-submit">{pending ? "Gözləyin…" : step === "send" ? "Kodu göndər" : "Şifrəni dəyiş"}</button>
+      {step === "confirm" && <button type="button" disabled={pending} className="forgot-link"
+        onClick={() => { setStep("send"); setMessage(""); setError(""); }}>Yeni kod istə</button>}
+    </form>}
+    {error && <p role="alert" className="auth-message error">{error}</p>}
+    <button className="forgot-link" type="button" disabled={pending} onClick={back}>Girişə qayıt</button>
+  </>;
 }

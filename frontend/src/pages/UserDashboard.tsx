@@ -1,3 +1,4 @@
+import { usePanelTab } from "./usePanelTab";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -28,12 +29,13 @@ import {
 
 import { useAuth } from "../Auth";
 import { useFavorites } from "../favorites";
-import { useCatalog } from "../catalog";
+import { useAllFlowers } from "../stores";
 import { api, ApiError, type OrderOut, type User as AuthUser } from "../api";
 import { errorMessage, useLang } from "../i18n";
 import { useLoyalty, type Tier } from "../loyalty";
 
-type Tab = "overview" | "orders" | "favorites" | "profile" | "loyalty";
+const panelTabs = ["overview", "orders", "favorites", "profile", "loyalty"] as const;
+type Tab = typeof panelTabs[number];
 type Notice = { tone: "success" | "error"; text: string } | null;
 
 const fallbackTiers: Tier[] = [
@@ -94,10 +96,10 @@ export default function UserDashboard({
   const { user, token, logout, updateUser, openAuth } = useAuth();
   const { t } = useLang();
   const { data: loyalty, loading: loyaltyLoading } = useLoyalty();
-  const { flowers } = useCatalog();
+  const flowers = useAllFlowers();
   const { ids, toggle, loading: favoritesLoading } = useFavorites();
 
-  const [activeTab, setActiveTab] = useState<Tab>(initialTab);
+  const [activeTab, setActiveTab] = usePanelTab<Tab>(panelTabs, initialTab);
   const [orders, setOrders] = useState<OrderOut[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState("");

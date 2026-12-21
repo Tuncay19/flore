@@ -1,3 +1,6 @@
+import PreparationDetails, { type Preparation } from "./PreparationDetails";
+import { usePanelTab } from "./usePanelTab";
+import { Inbox } from "../Contact";
 import { usePanelOrders } from "./usePanelOrders";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -10,12 +13,14 @@ import {
   X,
   Clock,
   Search,
+  Mail,
 } from "lucide-react";
 import { useAuth } from "../Auth";
 import { API, api, type OrderOut } from "../api";
 import { errorMessage, useLang } from "../i18n";
 
-type Tab = "overview" | "companies" | "users" | "orders";
+const panelTabs = ["overview", "companies", "users", "orders", "messages"] as const;
+type Tab = typeof panelTabs[number];
 
 type Company = {
   id: number;
@@ -47,7 +52,7 @@ type AdminUser = {
   created_at: string;
 };
 
-type AdminOrder = OrderOut & {
+type AdminOrder = Preparation & OrderOut & {
   customer_name: string;
   phone: string;
   user_id: number | null;
@@ -67,12 +72,11 @@ const orderStatuses = [
 const sectorNames: Record<string, string> = {
   flowers: "Gül mağazası",
   gifts: "Hədiyyə mağazası",
-  decor: "Dekorasiya",
   other: "Digər",
 };
 
 export default function AdminDashboard() {
-  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [activeTab, setActiveTab] = usePanelTab<Tab>(panelTabs, "overview");
   const { logout, user } = useAuth();
   const [search, setSearch] = useState("");
 
@@ -104,7 +108,7 @@ export default function AdminDashboard() {
   }, [token, t]);
 
   useEffect(() => {
-    if (activeTab === "orders") return;
+    if (activeTab === "orders" || activeTab === "messages") return;
     load();
     window.addEventListener("focus", load);
     const timer = window.setInterval(() => { if (!document.hidden) load(); }, 20000);
@@ -175,6 +179,7 @@ export default function AdminDashboard() {
     { id: "companies" as Tab, label: "Şirkətlər", icon: Building2 },
     { id: "users" as Tab, label: "İstifadəçilər", icon: Users },
     { id: "orders" as Tab, label: "Sifarişlər", icon: ShoppingBag },
+    { id: "messages" as Tab, label: "Mesajlar", icon: Mail },
   ];
 
   const pendingCount = companies.filter(
@@ -216,7 +221,7 @@ export default function AdminDashboard() {
         <p>{company.email}</p>
         <p>
           {company.phone} · {company.address} ·{" "}
-          {sectorNames[company.sector] ?? company.sector}
+          {sectorNames[company.sector] ?? sectorNames.other}
         </p>
         <p>
           <button onClick={() => openDocument(company.id)}>
@@ -404,6 +409,7 @@ export default function AdminDashboard() {
             </div>
           )}
 
+          {activeTab === "messages" && <Inbox />}
           {activeTab === "orders" && (
             <div className="company-applications">
               <h2>Bütün sifarişlər</h2>
@@ -427,6 +433,8 @@ export default function AdminDashboard() {
                         {o.user_id ? "Qeydiyyatlı" : "Qonaq"}
                       </p>
                       <p>{[o.phone, o.address].filter(Boolean).join(" · ")}</p>
+                      <p>Alıcı · {o.receiver_name}</p>
+                      <PreparationDetails order={o}/>
                       <label className="dashboard-order-control">Sifarişin vəziyyəti
                         <select value={o.status} onChange={(event) => changeOrderStatus(o.id, event.target.value)}>
                           {orderStatuses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}

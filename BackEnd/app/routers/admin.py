@@ -105,7 +105,7 @@ def list_orders(
 ):
     stmt = (
         select(models.Order)
-        .options(selectinload(models.Order.items))
+        .options(selectinload(models.Order.items), selectinload(models.Order.bouquet))
         .order_by(models.Order.id.desc())
         .limit(limit)
     )
@@ -118,7 +118,7 @@ def list_orders(
 def update_order_status(order_id: int, data: schemas.OrderStatusIn, db: Session = Depends(get_db)):
     """Sifarişin statusunu dəyişir (yeni, hazırlanır, yoldadır, çatdırılıb, ləğv edilib)."""
     order = db.scalar(
-        select(models.Order).options(selectinload(models.Order.items)).where(models.Order.id == order_id)
+        select(models.Order).options(selectinload(models.Order.items), selectinload(models.Order.bouquet)).where(models.Order.id == order_id)
     )
     if order is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sifariş tapılmadı")

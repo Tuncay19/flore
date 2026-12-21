@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, CalendarDays, Check, ChevronRight, Clock3, Flower2, Heart, Menu, MessageCircle, Minus, Moon, Plus, Search, Send, ShoppingBag, Sparkles, Sun, Trash2, Truck, X } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ChevronRight, Clock3, Flower2, Heart, Menu, MessageCircle, Minus, Moon, Plus, Search, ShoppingBag, Sparkles, Sun, Trash2, Truck, X } from "lucide-react";
 import { flowers, moods, type Flower, type Mood } from "./data";
+import { useFavorites } from "./favorites";
+import { useLang } from "./i18n";
 import { AuthModal, useAuth } from "./Auth";
 import { api, type User } from "./api";
 import { applyLocale, type Locale } from "./locale";
@@ -11,11 +13,17 @@ import UserDashboard from "./pages/UserDashboard";
 import "./auth.css";
 import "./locale.css";
 import "./dashboards.css";
-import { StoreLabel, useAllFlowers } from "./stores";
+import { StoreLabel, useAllFlowers, refreshStores } from "./stores";
 import "./stores.css";
 import "./catalog.css";
+import BouquetStudio from "./BouquetStudio";
+import { selectionMatchesPlan, type BouquetPlan } from "./bouquet";
+import { useBouquetDraft } from "./useBouquetDraft";
+import { useShopCart } from "./useShopCart";
+import { ContactPage, ContactLinks } from "./Contact";
+import { GreetingCards } from "./GreetingCards";
 
-type View = "home" | "catalog" | "services" | "decor" | "delivery" | "assistant" | "planner" | "favorites" | "loyalty" | "account" | "dashboard" | "checkout";
+type View = "studio" | "home" | "catalog" | "services" | "delivery" | "assistant" | "planner" | "favorites" | "loyalty" | "account" | "dashboard" | "checkout" | "company" | "contact";
 type CartItem = Flower & { quantity: number };
 type Occasion = { id: number; title: string; person: string; date: string; reminder: string };
 type ChatMessage = { from: "assistant" | "user"; text: string };
@@ -24,13 +32,18 @@ type Quote = { subtotal_minor: number; delivery_minor: number; discount_minor: n
 type Order = { id: number; status: string; total_minor: number };
 type Loyalty = { level: string; discount_percent: number; completed_spend_minor: number; next_level: string | null; amount_to_next_minor: number | null; history: { previous_level: string | null; new_level: string; reason: string; created_at: string }[] };
 
-const price = (value: number) => `${value} AZN`;
+const price = (value: number) => minorPrice(Math.round(value * 100));
 const minorPrice = (value: number) => `${(value / 100).toFixed(2).replace(".00", "")} AZN`;
 const azMonth = (date: string) => ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avq", "sen", "okt", "noy", "dek"][new Date(`${date}T00:00:00`).getMonth()];
 const storage = <T,>(key: string, fallback: T): T => {
   try { const saved = localStorage.getItem(key); return saved ? JSON.parse(saved) as T : fallback; } catch { return fallback; }
 };
-const validViews: View[] = ["home", "catalog", "services", "decor", "delivery", "assistant", "planner", "favorites", "loyalty", "account", "dashboard", "checkout"];
+const validViews: View[] = ["studio", "home", "catalog", "services", "delivery", "assistant", "planner", "favorites", "loyalty", "account", "dashboard", "checkout", "company", "contact"];
+
+function currentView(): View {
+  const value = new URLSearchParams(window.location.search).get("view") as View | null;
+  return value && validViews.includes(value) ? value : "home";
+}
 
 function makeSuggestion(budget: number, mood?: Mood) {
   const pool = mood ? flowers.filter((flower) => flower.moods.includes(mood)) : flowers;
@@ -46,17 +59,15 @@ function makeSuggestion(budget: number, mood?: Mood) {
 }
 
 export default function App() {
-  const requested = new URLSearchParams(window.location.search).get("view") as View | null;
-  const [view, setView] = useState<View>(requested && validViews.includes(requested) ? requested : "home");
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [favorites, setFavorites] = useState<number[]>(() => storage("flore-favorites", []));
-  const [occasions, setOccasions] = useState<Occasion[]>(() => storage("flore-occasions", []));
+  const [view, setView] = useState<View>(currentView);
+  const { cart, change, add, missing, discardMissing, clear } = useShopCart();
+  const { plan, attached, savePlan, clearPlan, restoring, failed, retry } = useBouquetDraft();
+  const { ids, toggle: toggleFavorite } = useFavorites();
+  const favorites = Array.from(ids);
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const [toast, setToast] = useState("");
-  const [companyRegisterOpen, setCompanyRegisterOpen] = useState(false);
-  const [dashboardTab, setDashboardTab] = useState<"overview" | "orders">("overview");
-  const [locale, setLocale] = useState<Locale>(() => (localStorage.getItem("flore-locale") as Locale) || "az");
+  const { lang: locale, setLang: setLocale } = useLang();
   const [theme, setTheme] = useState<"light" | "dark">(() => {
     const saved = localStorage.getItem("flore-theme");
     return saved === "light" || saved === "dark" ? saved : (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
@@ -64,14 +75,12 @@ export default function App() {
   // Açılış ekranı yalnız tətbiq yenidən yüklənəndə göstərilir; daxili naviqasiya onu təkrarlamır.
   const [splash, setSplash] = useState(true);
   const { user, setSession, logout, authOpen, openAuth, closeAuth } = useAuth();
+
   const total = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
 
-  useEffect(() => localStorage.setItem("flore-favorites", JSON.stringify(favorites)), [favorites]);
-  useEffect(() => localStorage.setItem("flore-occasions", JSON.stringify(occasions)), [occasions]);
   useEffect(() => {
     document.documentElement.lang = locale;
-    localStorage.setItem("flore-locale", locale);
     const update = () => applyLocale(document.body, locale);
     update();
     if (locale === "az") return;
@@ -83,44 +92,57 @@ export default function App() {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("flore-theme", theme);
   }, [theme]);
-  useEffect(() => {
-    if (!user) return;
-    api<{ id: number }[]>("/favorites", { token: localStorage.getItem("token") || undefined })
-      .then((saved) => setFavorites(saved.map((item) => item.id)))
-      .catch(() => undefined);
-  }, [user]);
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
-  const go = (next: View) => { setView(next); setMenu(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
-  const change = (flower: Flower, delta: number) => setCart((items) => {
-    const current = items.find((item) => item.id === flower.id);
-    if (!current && delta > 0) return [...items, { ...flower, quantity: 1 }];
-    return items.flatMap((item) => {
-      if (item.id !== flower.id) return [item];
-      const nextQuantity = item.quantity + delta;
-      if (nextQuantity <= 0) return [];
-      return nextQuantity <= 99 ? [{ ...item, quantity: nextQuantity }] : [item];
-    });
-  });
-  const addSelection = (selection: CartItem[]) => { setCart((items) => {
-    const next = [...items]; selection.forEach((choice) => { const found = next.find((item) => item.id === choice.id); if (found) found.quantity += choice.quantity; else next.push(choice); }); return next;
-  }); notify("Seçim səbətə əlavə edildi."); };
-  const toggleFavorite = (id: number) => {
-    const alreadySaved = favorites.includes(id);
-    setFavorites((items) => alreadySaved ? items.filter((item) => item !== id) : [...items, id]);
-    if (user) api(`/favorites/${id}`, { method: alreadySaved ? "DELETE" : "POST", token: localStorage.getItem("token") || undefined }).catch(() => undefined);
-  };
-  const registerCompany = () => {
+  const go = (next: View, tab?: "orders") => {
+    const url = new URL(window.location.href);
+    if (tab) url.searchParams.set("tab", tab);
+    else url.searchParams.delete("tab");
+    if (next === "home") url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    url.hash = "";
+    if (url.href !== window.location.href) window.history.pushState({ flore: true }, "", url);
+    setView(next);
     setMenu(false);
-    setCompanyRegisterOpen(true);
+    setDrawer(false);
     window.scrollTo({ top: 0, behavior: "instant" });
   };
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("view") && currentView() === "home") {
+      url.searchParams.delete("view");
+      url.searchParams.delete("tab");
+      window.history.replaceState(window.history.state, "", url);
+    }
+    const navigate = () => {
+      setView(currentView());
+      setDrawer(false);
+      setMenu(false);
+      closeAuth();
+    };
+    window.addEventListener("popstate", navigate);
+    return () => window.removeEventListener("popstate", navigate);
+  }, [closeAuth]);
+  const addSelection = (selection: CartItem[]) => {
+    add(selection);
+    notify("Seçim səbətə əlavə edildi.");
+  };
+  const registerCompany = () => go("company");
   const dismissSplash = () => setSplash(false);
 
   const accountRole = user?.role?.toLowerCase();
+  useEffect(() => {
+    if (!user?.is_admin && accountRole !== "admin" && accountRole !== "company") return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("view") === "dashboard") return;
+    url.searchParams.set("view", "dashboard");
+    url.searchParams.delete("tab");
+    window.history.replaceState(window.history.state, "", url);
+    setView("dashboard");
+  }, [accountRole, user?.is_admin]);
   if (user?.is_admin || accountRole === "admin") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><AdminDashboard /></div>;
   if (accountRole === "company") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyDashboard /></div>;
-  if (view === "dashboard" && user) return <div className="dash-scope"><UserDashboard onBack={() => go("home")} initialTab={dashboardTab} />{toast && <div className="toast" role="status"><Check size={16}/>{toast}</div>}</div>;
-  if (companyRegisterOpen) return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyRegister onBack={() => { setCompanyRegisterOpen(false); window.scrollTo({ top: 0, behavior: "instant" }); }} /></div>;
+  if (view === "dashboard" && user) return <div className="dash-scope"><UserDashboard onBack={() => go("home")} />{toast && <div className="toast" role="status"><Check size={16}/>{toast}</div>}</div>;
+  if (view === "company") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyRegister onBack={() => window.history.state?.flore ? window.history.back() : go("home")} /></div>;
 
   return <div className="app-shell">
     {splash && <Splash dismiss={dismissSplash} />}
@@ -130,20 +152,34 @@ export default function App() {
       {view === "home" && <Home go={go} />}
       {view === "catalog" && <Catalog cart={cart} change={change} favorites={favorites} toggleFavorite={toggleFavorite} go={go} />}
       {view === "services" && <Services go={go} />}
-      {view === "decor" && <DecorGallery />}
       {view === "delivery" && <Delivery go={go} />}
       {view === "assistant" && <Assistant addSelection={addSelection} go={go} />}
-      {view === "planner" && <Planner occasions={occasions} setOccasions={setOccasions} go={go} user={user} />}
-      {view === "favorites" && <Favorites favorites={favorites} change={change} toggleFavorite={toggleFavorite} go={go} />}
+      {view === "planner" && <Planner key={user?.id ?? "guest"} go={go} user={user} />}
+      {view === "favorites" && <Favorites cart={cart} favorites={favorites} change={change} toggleFavorite={toggleFavorite} go={go} />}
       {view === "loyalty" && <LoyaltyPage user={user} openAuth={openAuth} />}
-      {view === "account" && <AccountPage user={user} openAuth={openAuth} go={go} />}
-      {view === "dashboard" && <div className="dash-scope"><UserDashboard onBack={() => go("home")} initialTab={dashboardTab} /></div>}
-      {view === "checkout" && <Checkout cart={cart} total={total} change={change} go={go} user={user} complete={(order) => { setCart([]); notify(`Sorğu #${order.id} qeydə alındı.`); if (user) { setDashboardTab("orders"); go("dashboard"); } else go("home"); }} />}
+      {view === "account" && <AccountPage key={user?.id ?? "guest"} user={user} openAuth={openAuth} go={go} />}
+      {view === "dashboard" && !user && <AccountPage key="guest" user={user} openAuth={openAuth} go={go} />}
+      {view === "contact" && <ContactPage />}
+      {missing > 0 && <p className="unavailable-items" role="status">
+        Səbətdəki bəzi məhsullar yüklənmədi.
+        <button onClick={() => refreshStores(true)}>Yenidən yoxla</button>
+        <button onClick={discardMissing}>Yüklənməyənləri çıxar</button>
+      </p>}
+      {restoring && (view === "studio" || view === "checkout") && <section className="empty-page" role="status">
+        {failed ? <><p>Buket planı yüklənmədi.</p>
+          <button className="primary" onClick={retry}>Yenidən yoxla</button>
+          <button className="quiet-button" onClick={clearPlan}>Plansız davam et</button></> : "Buket planı yüklənir…"}
+      </section>}
+      {view === "studio" && !missing && !restoring && <BouquetStudio cart={cart} change={change} plan={plan}
+        setPlan={savePlan}
+        backToCatalog={() => go("catalog")}
+        addToOrder={value => { savePlan(value, true); go("checkout"); }} />}
+      {view === "checkout" && !missing && !restoring && <Checkout plan={attached ? plan : null} detach={() => savePlan(plan)} cart={cart} total={total} change={change} go={go} user={user} complete={(order) => { clearPlan(); clear(); notify(`Sorğu #${order.id} qeydə alındı.`); if (user) { go("dashboard", "orders"); } else go("home"); }} />}
     </main>
     {view === "catalog" && cart.length > 0 && !drawer && !menu && !authOpen && (
       <button type="button" className="catalog-checkout-float" onClick={() => go("checkout")}>
         <ShoppingBag size={19}/><span>Sifarişi tamamla</span>
-        <b>{count} gül · {minorPrice(Math.round(total * 100))}</b><ArrowRight size={17}/>
+        <b>{counted(count, locale, "flower")} · {minorPrice(Math.round(total * 100))}</b><ArrowRight size={17}/>
       </button>
     )}
     <Cart drawer={drawer} close={() => setDrawer(false)} cart={cart} total={total} change={change} go={go} />
@@ -161,9 +197,10 @@ function PanelThemeToggle({ theme, setTheme }: { theme: "light" | "dark"; setThe
 }
 
 function Header({ registerCompany, view, go, count, menu, setMenu, openCart, userName, openAuth, logout, locale, setLocale, theme, setTheme }: { registerCompany: () => void; view: View; go: (view: View) => void; count: number; menu: boolean; setMenu: (value: boolean) => void; openCart: () => void; userName?: string; openAuth: () => void; logout: () => void; locale: Locale; setLocale: (locale: Locale) => void; theme: "light" | "dark"; setTheme: (theme: "light" | "dark") => void }) {
-  const links: { label: string; value: View }[] = [{ label: "Güllər", value: "catalog" }, { label: "Xidmətlər", value: "services" }, { label: "Dekor", value: "decor" }, { label: "Çatdırılma", value: "delivery" }];
+  const links: { label: string; value: View }[] = [{ label: "Güllər", value: "catalog" }, { label: "Xidmətlər", value: "services" }, { label: "Çatdırılma", value: "delivery" }];
   const secondary: { label: string; value: View }[] = [{ label: "Hesab", value: "account" }, { label: "Özəl günlər", value: "planner" }, { label: "Süni intellekt köməkçisi", value: "assistant" }, { label: "Statuslar", value: "loyalty" }, { label: "Sevimlilər", value: "favorites" }];
-  return <header className="site-header"><button className="brand" onClick={() => go("home")} aria-label="Florè ana səhifə">Florè</button><nav className="desktop-nav">{links.map((link) => <button className={view === link.value ? "active" : ""} key={link.value} onClick={() => go(link.value)}>{link.label}</button>)}</nav><div className="header-actions"><label className="locale-picker"><span className="sr-only">Dil</span><select aria-label="Dil seçin" value={locale} onChange={(event) => setLocale(event.target.value as Locale)}><option value="az">AZ</option><option value="ru">RU</option><option value="en">EN</option></select></label><button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Açıq rejimə keç" : "Tünd rejimə keç"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Açıq rejim" : "Tünd rejim"}>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button>{userName ? <button className="account-action" onClick={() => go("dashboard")} title="Hesab bölməsi">{userName.split(" ")[0]}</button> : <button className="account-action" onClick={openAuth}>Daxil ol</button>}<button className="text-action" onClick={() => go("favorites")} aria-label="Sevimlilər"><Heart size={18} /><span>Sevimlilər</span></button><button className="bag-button" onClick={openCart} aria-label="Səbəti aç"><ShoppingBag size={19} /><b>{count}</b></button><button className="menu-button" onClick={() => setMenu(!menu)} aria-label={menu ? "Menyunu bağla" : "Menyunu aç"}>{menu ? <X /> : <Menu />}</button></div><nav className={menu ? "mobile-nav open" : "mobile-nav"}>{[...links, ...secondary].map((link) => <button key={link.value} onClick={() => go(link.value)}>{link.label}<ChevronRight size={18} /></button>)}{!userName && <button onClick={registerCompany}>Şirkət kimi qeydiyyat<ChevronRight size={18} /></button>}{userName && <button onClick={logout}>Hesabdan çıx<ChevronRight size={18} /></button>}</nav></header>;
+  if (userName) secondary.unshift({ label: "Profilim", value: "dashboard" });
+  return <header className="site-header"><button className="brand" onClick={() => go("home")} aria-label="Florè ana səhifə">Florè</button><nav className="desktop-nav">{links.map((link) => <button className={view === link.value ? "active" : ""} key={link.value} onClick={() => go(link.value)}>{link.label}</button>)}</nav><div className="header-actions"><label className="locale-picker"><span className="sr-only">Dil</span><select aria-label="Dil seçin" value={locale} onChange={(event) => setLocale(event.target.value as Locale)}><option value="az">AZ</option><option value="ru">RU</option><option value="en">EN</option></select></label><button className="theme-toggle" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Açıq rejimə keç" : "Tünd rejimə keç"} aria-pressed={theme === "dark"} title={theme === "dark" ? "Açıq rejim" : "Tünd rejim"}>{theme === "dark" ? <Sun size={17}/> : <Moon size={17}/>}</button>{userName ? <button className="account-action" onClick={() => go("dashboard")} title="Hesab bölməsi">{userName.split(" ")[0]}</button> : <button className="account-action" onClick={openAuth}>Daxil ol</button>}<button className="text-action" onClick={() => go("favorites")} aria-label="Sevimlilər"><Heart size={18} /><span>Sevimlilər</span></button><button className="bag-button" onClick={openCart} aria-label="Səbəti aç"><ShoppingBag size={19} /><b>{count}</b></button><button className="menu-button" onClick={() => setMenu(!menu)} aria-expanded={menu} aria-label={menu ? "Menyunu bağla" : "Menyunu aç"}>{menu ? <X /> : <Menu />}</button></div><nav className={menu ? "mobile-nav open" : "mobile-nav"}>{[...links, ...secondary].map((link) => <button key={link.value} onClick={() => go(link.value)}>{link.label}<ChevronRight size={18} /></button>)}{!userName && <button onClick={registerCompany}>Şirkət kimi qeydiyyat<ChevronRight size={18} /></button>}{userName && <button onClick={logout}>Hesabdan çıx<ChevronRight size={18} /></button>}</nav></header>;
 }
 
 function Splash({ dismiss }: { dismiss: () => void }) {
@@ -195,52 +232,78 @@ function Home({ go }: { go: (view: View) => void }) {
     <section className="value-strip"><article><Flower2/><div><b>15 gül çeşidi</b><span>Hər məhsulun öz fotosu və qiyməti</span></div></article><article><Sparkles/><div><b>Fərdi seçim</b><span>Sayını özün müəyyən et</span></div></article><article><CalendarDays/><div><b>Özəl günlər</b><span>Vacib tarixləri yadda saxla</span></div></article></section>
     <section className="home-grid"><div className="section-intro"><p className="eyebrow">NECƏ İŞLƏYİR</p><h2>Hədiyyəni sadələşdirən<br/><em>üç addım.</em></h2></div><div className="steps"><article><b>01</b><h3>Seç</h3><p>Kataloqdan sevdiyin gülləri və sayını seç.</p></article><article><b>02</b><h3>Yarat</h3><p>Səbətdə öz kompozisiyanı formalaşdır.</p></article><article><b>03</b><h3>Planla</h3><p>Özəl günləri yadda saxla, vaxtında xatırla.</p></article></div></section>
     <section className="spotlight"><div className="spotlight-images">{featured.map((flower, index) => <img className={`spotlight-${index}`} key={flower.id} src={flower.image} alt={flower.name} loading="lazy" />)}</div><div><p className="eyebrow">ƏHVALA GÖRƏ SEÇİM</p><h2>Hansı əhvalı<br/><em>göndərirsən?</em></h2><p>Romantik, minimal və ya parlaq — istədiyin hissdən başla, kataloq səninlə dəyişsin.</p><button className="inline-link" onClick={() => go("catalog")}>Əhvala görə kəşf et <ArrowRight size={17} /></button></div></section>
-    <section className="editorial-split"><div className="editorial-copy"><p className="eyebrow">TƏDBİRLƏR ÜÇÜN</p><h2>Bir məkanın<br/><em>öz ritmi.</em></h2><p>Florè komandası toy, yubiley, korporativ görüş və xüsusi günlər üçün çiçək dekorasiyası planlayır.</p><button className="inline-link" onClick={() => go("services")}>Xidmətlərə bax <ArrowRight size={17}/></button></div><img src="/images/decor/floral-arch.png" alt="Tədbir üçün floral arka" loading="lazy"/></section>
-    <section className="gallery-preview"><div><p className="eyebrow">DEKOR ARXİVİ</p><h2>Hər detal<br/><em>bir xatirədir.</em></h2><button className="inline-link" onClick={() => go("decor")}>Qalereyanı aç <ArrowRight size={17}/></button></div><div className="preview-images"><img src="/images/decor/wedding-table.png" alt="Toy masası dekorasiyası" loading="lazy"/><img src="/images/decor/garden-ceremony.png" alt="Açıq hava çiçək dekorasiyası" loading="lazy"/></div></section>
     <section className="assistant-banner"><div><p className="eyebrow">FLORÈ KÖMƏKÇİSİ</p><h2>Qərarsız qalmısansa,<br/><em>birlikdə seçək.</em></h2><p>Büdcəni və hədiyyənin səbəbini yaz. Köməkçi yalnız kataloqumuzdakı güllərlə real məbləğ hesablayır.</p></div><button className="round-cta" onClick={() => go("assistant")}><MessageCircle size={25}/><span>Seçimə başla</span></button></section>
   </>;
+}
+
+function counted(value: number, lang: Locale, kind: "product" | "flower") {
+  const names = kind === "flower" ? ["gül", "flower", "цветок", "цветка", "цветов"]
+    : ["məhsul", "product", "товар", "товара", "товаров"];
+  if (lang === "az") return value + " " + names[0];
+  if (lang === "en") return value + " " + names[1] + (value === 1 ? "" : "s");
+  const form = new Intl.PluralRules("ru").select(value);
+  return value + " " + names[form === "one" ? 2 : form === "few" ? 3 : 4];
+}
+
+function searchable(text: string) {
+  return text.trim().toLocaleLowerCase("az").replace(/ə/g, "e").replace(/ı/g, "i")
+    .normalize("NFD").replace(/\p{M}/gu, "");
 }
 
 function Catalog({ cart, change, favorites, toggleFavorite, go }: { cart: CartItem[]; change: (flower: Flower, delta: number) => void; favorites: number[]; toggleFavorite: (id: number) => void; go: (view: View) => void }) {
   const [query, setQuery] = useState(""); const [mood, setMood] = useState<Mood | "Hamısı">("Hamısı");
   const allFlowers = useAllFlowers();
-  const display = allFlowers.filter((flower) => flower.name.toLocaleLowerCase("az").includes(query.toLocaleLowerCase("az")) && (mood === "Hamısı" || flower.moods.includes(mood)));
-  return <section className="catalog-page"><div className="catalog-head"><div><p className="eyebrow">FƏRDİ GÜL KATALOQU</p><h1>Öz seçimini<br/><em>yarat.</em></h1></div><p>Hər gül bir ədəd üçün qiymətləndirilir. Miqdarını sərbəst müəyyən et, cəm avtomatik hesablanacaq.</p></div><div className="catalog-tools"><label className="search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Gül axtar" aria-label="Gül axtar" /></label><div className="mood-row">{["Hamısı", ...moods].map((item) => <button key={item} className={mood === item ? "selected" : ""} onClick={() => setMood(item as Mood | "Hamısı")}>{item}</button>)}</div></div><div className="catalog-layout"><div className="product-grid">{display.map((flower) => <FlowerCard key={flower.id} flower={flower} quantity={cart.find((item) => item.id === flower.id)?.quantity ?? 0} favorite={favorites.includes(flower.id)} change={change} toggleFavorite={toggleFavorite} />)}{!display.length && <div className="no-results"><Search size={25}/><h2>Nəticə tapılmadı</h2><p>Axtarışı və ya əhval filtrini dəyişin.</p></div>}</div><aside className="catalog-note"><Sparkles size={21}/><h2>Büdcən var?</h2><p>Ağıllı büdcə seçimi kataloqdakı qiymətlərə əsasən seçim təklif edir.</p><button className="inline-link" onClick={() => go("assistant")}>Köməkçi ilə seç <ArrowRight size={16}/></button></aside></div></section>;
+  const { flower: localizedName, lang } = useLang();
+  const [sort, setSort] = useState("default");
+  const search = searchable(query);
+  const display = allFlowers.filter(flower =>
+    (!search || [flower.name, localizedName(flower), flower.palette].some(text => searchable(text).includes(search))) &&
+    (mood === "Hamısı" || flower.moods.includes(mood)));
+  if (sort !== "default") display.sort((a,b) => sort === "asc" ? a.price - b.price : b.price - a.price);
+  return <section className="catalog-page"><div className="catalog-head"><div><p className="eyebrow">FƏRDİ GÜL KATALOQU</p><h1>Öz seçimini<br/><em>yarat.</em></h1></div><p>Hər gül bir ədəd üçün qiymətləndirilir. Miqdarını sərbəst müəyyən et, cəm avtomatik hesablanacaq.</p></div><div className="catalog-tools"><label className="search"><Search size={18}/><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Gül axtar" aria-label="Gül axtar" /></label><div className="mood-row">{["Hamısı", ...moods].map((item) => <button key={item} aria-pressed={mood === item} className={mood === item ? "selected" : ""} onClick={() => setMood(item as Mood | "Hamısı")}>{item}</button>)}</div></div><div className="catalog-results">
+      <span role="status">{counted(display.length, lang, "product")}</span>
+      <select value={sort} aria-label="Sıralama" onChange={event => setSort(event.target.value)}>
+        <option value="default">Kataloq sırası</option><option value="asc">Əvvəlcə ucuz</option><option value="desc">Əvvəlcə baha</option>
+      </select>
+    </div><div className="catalog-layout"><div className="product-grid">{display.map((flower) => <FlowerCard key={flower.id} flower={flower} quantity={cart.find((item) => item.id === flower.id)?.quantity ?? 0} favorite={favorites.includes(flower.id)} change={change} toggleFavorite={toggleFavorite} />)}{!display.length && <div className="no-results"><Search size={25}/><h2>Nəticə tapılmadı</h2><p>Axtarışı və ya əhval filtrini dəyişin.</p><button className="quiet-button" onClick={() => {setQuery(""); setMood("Hamısı"); setSort("default");}}>Filtrləri təmizlə</button></div>}</div><aside className="catalog-note"><Sparkles size={21}/><h2>Büdcən var?</h2><p>Ağıllı büdcə seçimi kataloqdakı qiymətlərə əsasən seçim təklif edir.</p><button className="inline-link" onClick={() => go("assistant")}>Köməkçi ilə seç <ArrowRight size={16}/></button></aside></div></section>;
 }
 
 function FlowerCard({ flower, quantity, favorite, change, toggleFavorite }: { flower: Flower; quantity: number; favorite: boolean; change: (flower: Flower, delta: number) => void; toggleFavorite: (id: number) => void }) {
-  return <article className="flower-card"><div className="product-image"><img src={flower.image} alt={flower.name} loading="lazy"/><button className={favorite ? "heart active" : "heart"} onClick={() => toggleFavorite(flower.id)} aria-label={`${flower.name} sevimlilərə əlavə et`}><Heart size={18} fill={favorite ? "currentColor" : "none"}/></button>{flower.palette && <span>{flower.palette}</span>}</div><div className="product-detail"><div><h2>{flower.name}</h2><StoreLabel id={flower.id}/><p>{price(flower.price)} <span>/ ədəd</span></p></div><div className="counter"><button onClick={() => change(flower, -1)} aria-label={`${flower.name} sayını azalt`}><Minus size={15}/></button><b>{quantity}</b><button onClick={() => change(flower, 1)} aria-label={`${flower.name} səbətə əlavə et`}><Plus size={16}/></button></div></div>{flower.story && <p className="flower-story">{flower.story}</p>}</article>;
+  return <article className="flower-card"><div className="product-image"><img src={flower.image} alt={flower.name} loading="lazy"/><button className={favorite ? "heart active" : "heart"} onClick={() => toggleFavorite(flower.id)} aria-pressed={favorite} aria-label={`${flower.name} ${favorite ? "sevimlilərdən çıxar" : "sevimlilərə əlavə et"}`}><Heart size={18} fill={favorite ? "currentColor" : "none"}/></button>{flower.palette && <span>{flower.palette}</span>}</div><div className="product-detail"><div><h2>{flower.name}</h2><StoreLabel id={flower.id}/><p>{price(flower.price)} <span>/ ədəd</span></p></div><div className="counter"><button disabled={!quantity} onClick={() => change(flower, -1)} aria-label={`${flower.name} sayını azalt`}><Minus size={15}/></button><b>{quantity}</b><button disabled={quantity >= 99} onClick={() => change(flower, 1)} aria-label={`${flower.name} səbətə əlavə et`}><Plus size={16}/></button></div></div>{flower.story && <p className="flower-story">{flower.story}</p>}</article>;
 }
 
 function Services({ go }: { go: (view: View) => void }) {
   const services = [
-    ["01", "Toy və nişan", "Məkanın ritminə uyğun, mərasimdən masalara qədər bütöv çiçək dili."],
-    ["02", "Ad günü və yubiley", "Şəxsi üslubu önə çıxaran işıqlı, intim və ya cəsarətli kompozisiyalar."],
-    ["03", "Korporativ tədbirlər", "Brend atmosferinə uyğun qarşılama, səhnə və masa dekorasiyası."],
-    ["04", "Fotozona və arka", "Kadrda təmiz görünən, məkanda isə heykəltəraşlıq hissi yaradan çiçək quruluşları."],
-    ["05", "Masa və məkan", "Kiçik toxunuşdan çoxqatlı tədbir səhnəsinə qədər balanslı dekor həlli."],
-    ["06", "Avtomobil dekorasiyası", "Mərasim üçün zərif, təhlükəsiz və məkanla ahəngli çiçək aksenti."],
-    ["07", "Uşaq və yeni il", "Temaya uyğun rənglər, yüngül teksturalar və foto üçün düşünülmüş nöqtələr."],
-    ["08", "Sərgi və açılış", "İlk təəssüratı formalaşdıran giriş, vitrin və məhsul zonası dekoru."],
-  ];
-  return <section className="services-page"><div className="services-hero"><div><p className="eyebrow">FLORÈ TƏDBİR STUDİYASI</p><h1>Məkanlara<br/><em>çiçək dili veririk.</em></h1><p>Tədbirin miqyasından əvvəl onun hissini dinləyirik. Sonra materialı, rəngi, işığı və axını birlikdə qururuq.</p><button className="primary" onClick={() => go("decor")}>Dekor arxivinə bax <ArrowRight size={17}/></button></div><img src="/images/decor/wedding-table.png" alt="Çiçəklərlə bəzədilmiş toy masası"/></div><div className="service-ledger"><div className="ledger-head"><p className="eyebrow">NƏ HAZIRLAYIRIQ</p><p>İlkin qısa izahdan quraşdırmaya qədər bir əlaqə nöqtəsi ilə işləyirik.</p></div>{services.map(([number, title, text]) => <article key={number}><b>{number}</b><h2>{title}</h2><p>{text}</p><button onClick={() => go("decor")} aria-label={`${title} üçün sorğu göndər`}><ArrowRight size={18}/></button></article>)}</div><div className="service-cta"><Flower2 size={30}/><div><p className="eyebrow">TƏDBİR SORĞUSU</p><h2>İdeyanı bir neçə cümlə ilə paylaş.</h2><p>Tarix, məkan və təxmini büdcəni qeyd et. Sorğu qeydə alınır, yekun qiymət isə yalnız əməkdaşın təsdiqindən sonra formalaşır.</p></div><button className="primary" onClick={() => go("decor")}>Sorğuya keç <ArrowRight size={17}/></button></div></section>;
-}
-
-const decorItems = [
-  { id: "wedding", title: "Süfrə üzərində bahar", category: "Toy dekorasiyaları", tags: ["Toy dekorasiyaları", "Tədbir məkanı bəzəkləri"], image: "/images/decor/wedding-table.png", alt: "Açıq tonlarda toy masası dekorasiyası" },
-  { id: "arch", title: "Bordo çiçək arkası", category: "Çiçək arkaları", tags: ["Çiçək arkaları", "Fotozonalar"], image: "/images/decor/floral-arch.png", alt: "Bordo və çəhrayı çiçəklərlə dekorativ arka" },
-  { id: "table", title: "Şam işığında masa", category: "Masa dekorasiyaları", tags: ["Masa dekorasiyaları", "Tədbir məkanı bəzəkləri"], image: "/images/decor/table-setting.png", alt: "Şam işığında çiçəkli masa dekorasiyası" },
-  { id: "garden", title: "Açıq hava mərasimi", category: "Açıq hava tədbirləri", tags: ["Açıq hava tədbirləri", "Asma çiçək dekorları"], image: "/images/decor/garden-ceremony.png", alt: "Açıq havada asma çiçək dekorasiyası" },
-  { id: "car", title: "Mərasim avtomobili", category: "Avtomobil bəzəkləri", tags: ["Avtomobil bəzəkləri"], image: "/images/decor/car-florals.png", alt: "Çiçək aksentli mərasim avtomobili" },
-];
-
-function DecorGallery() {
-  const categories = ["Hamısı", "Toy dekorasiyaları", "Çiçək arkaları", "Masa dekorasiyaları", "Avtomobil bəzəkləri", "Fotozonalar", "Tədbir məkanı bəzəkləri", "Asma çiçək dekorları", "Açıq hava tədbirləri"];
-  const [category, setCategory] = useState("Hamısı"); const [active, setActive] = useState<typeof decorItems[number] | null>(null); const [selected, setSelected] = useState<string[]>([]); const [message, setMessage] = useState("");
-  const shown = category === "Hamısı" ? decorItems : decorItems.filter((item) => item.tags.includes(category));
-  const toggleSelection = (id: string) => setSelected((items) => items.includes(id) ? items.filter((item) => item !== id) : [...items, id]);
-  const submit = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget).entries()); setMessage(""); try { const result = await api<{ id: number }>("/decor-inquiries", { method: "POST", body: { ...values, image_keys: selected } }); setMessage(`Sorğu #${result.id} qeydə alındı. Komanda sizinlə əlaqə saxlayaraq uyğunluğu dəqiqləşdirəcək.`); event.currentTarget.reset(); setSelected([]); } catch (error) { setMessage(error instanceof Error ? error.message : "Sorğu qeydə alınmadı."); } };
-  return <section className="decor-page"><div className="decor-head"><p className="eyebrow">FLORÈ DEKOR ARXİVİ</p><h1>Çiçək, məkan<br/><em>və işıq.</em></h1><p>Seçilmiş dekor nümunələri. Bir və ya bir neçə işi sorğunuza əlavə edib istiqamət kimi göndərə bilərsiniz.</p></div><div className="filter-row" aria-label="Dekor kateqoriyaları">{categories.map((item) => <button key={item} className={category === item ? "selected" : ""} onClick={() => setCategory(item)}>{item}</button>)}</div><div className="masonry-grid">{shown.map((item) => <article className={`decor-tile ${item.id}`} key={item.id}><button className="decor-photo" onClick={() => setActive(item)}><img src={item.image} alt={item.alt} loading="lazy"/><span>Yaxından bax <ArrowRight size={16}/></span></button><div><p>{item.category}</p><h2>{item.title}</h2><label><input type="checkbox" checked={selected.includes(item.id)} onChange={() => toggleSelection(item.id)}/> Sorğuya əlavə et</label></div></article>)}</div>{!shown.length && <div className="empty-state"><Flower2 size={30}/><h2>Bu kateqoriya üzrə arxiv yenilənir</h2><p>Başqa nümunəyə baxın və ya sorğuda istədiyiniz konsepti qeyd edin.</p></div>}<section className="decor-inquiry"><div><p className="eyebrow">DEKOR SORĞUSU</p><h2>Gəlin ilk<br/><em>qeydləri toplayaq.</em></h2><p>Bu forma sifariş sorğusudur, ödəniş və rezervasiya yaratmır. Qeyd etdiyiniz vizuallar brief üçün komanda ilə paylaşılır.</p>{selected.length ? <div className="selected-count"><Check size={15}/>{selected.length} vizual əlavə olunub</div> : null}</div><form onSubmit={submit}><label>Ad, soyad<input name="full_name" required minLength={2} placeholder="Adınız və soyadınız"/></label><label>Əlaqə nömrəsi<input name="phone" required type="tel" minLength={5} placeholder="+994 50 000 00 00"/></label><div className="form-two"><label>Tədbir növü<select name="event_type" required defaultValue=""><option value="" disabled>Seçin</option><option>Toy və nişan</option><option>Ad günü və yubiley</option><option>Korporativ tədbir</option><option>Fotozona</option><option>Digər</option></select></label><label>Tarix<input name="event_date" type="date"/></label></div><label>Məkan<input name="venue" placeholder="Məkan və ya rayon"/></label><div className="form-two"><label>Təxmini büdcə<select name="budget" defaultValue=""><option value="">Hələ dəqiqləşməyib</option><option>500 AZN-dək</option><option>500–1500 AZN</option><option>1500–3000 AZN</option><option>3000 AZN-dən çox</option></select></label><label>Dekor növü<input name="decor_type" placeholder="Məsələn: masa və arka"/></label></div><label>Əlavə qeydlər<textarea name="note" maxLength={800} placeholder="Rəng, üslub və ya istədiyiniz detalları yazın"/></label><button className="primary">Sorğunu göndər <Send size={16}/></button>{message && <p className="form-message" role="status">{message}</p>}</form></section>{active && <div className="lightbox" role="dialog" aria-modal="true" aria-label={active.title}><button className="lightbox-backdrop" onClick={() => setActive(null)} aria-label="Qalereyanı bağla"/><div className="lightbox-card"><img src={active.image} alt={active.alt}/><div><p className="eyebrow">{active.category}</p><h2>{active.title}</h2><button className="quiet-button" onClick={() => { toggleSelection(active.id); setActive(null); }}>{selected.includes(active.id) ? "Sorğudan çıxar" : "Sorğuya əlavə et"} <ArrowRight size={17}/></button></div><button className="lightbox-close" onClick={() => setActive(null)} aria-label="Bağla"><X/></button></div></div>}</section>;
+    ["Fərdi gül seçimi", "İstədiyin gülləri seç, hər birinin sayını ayrıca müəyyən et.", "catalog"],
+    ["Büdcəyə uyğun seçim", "Məbləği və əhvalı seç, kataloqdan uyğun təklif al.", "assistant"],
+    ["Özəl günlər", "Ad günlərini, ildönümlərini və vacib tarixləri təqvimə əlavə et.", "planner"],
+    ["Çatdırılma", "Ünvana uyğun çatdırılma haqqını və vaxt aralıqlarını öyrən.", "delivery"],
+    ["Daimi müştəri endirimləri", "Hesabının statusunu və sifarişlərinə tətbiq olunan endirimi yoxla.", "loyalty"],
+  ] as const;
+  return <section className="services-page">
+    <div className="services-hero">
+      <div>
+        <p className="eyebrow">FLORÈ XİDMƏTLƏRİ</p>
+        <h1>Seçimdən<br/><em>çatdırılmaya.</em></h1>
+        <p>Gülləri seç, təbrikini yaz və çatdırılma vaxtını qeyd et. Qalan detalları səninlə dəqiqləşdirəcəyik.</p>
+        <button className="primary" onClick={() => go("catalog")}>Gülləri seç <ArrowRight size={17}/></button>
+      </div>
+      <img src={flowers[0].image} alt="Qırmızı qızılgül" />
+    </div>
+    <div className="service-ledger">
+      <div className="ledger-head"><p className="eyebrow">XİDMƏTLƏR</p></div>
+      {services.map(([title, description, target], index) =>
+        <article key={target}>
+          <b>{String(index + 1).padStart(2, "0")}</b><h2>{title}</h2><p>{description}</p>
+          <button onClick={() => go(target)} aria-label={title}><ArrowRight size={18}/></button>
+        </article>)}
+    </div>
+    <div className="service-cta"><Flower2 size={30}/>
+      <div><p className="eyebrow">FLORÈ KOMANDASI</p><h2>Sualın var?</h2>
+        <p>Sifariş və çatdırılma ilə bağlı bizə yaz.</p></div>
+      <button className="primary" onClick={() => go("contact")}>Bizimlə əlaqə <ArrowRight size={17}/></button>
+    </div>
+  </section>;
 }
 
 function Delivery({ go }: { go: (view: View) => void }) {
@@ -269,9 +332,19 @@ function Assistant({ addSelection, go }: { addSelection: (selection: CartItem[])
   return <section className="assistant-page"><div className="assistant-intro"><p className="eyebrow">FLORÈ KÖMƏKÇİSİ</p><h1>Hədiyyə seçmək<br/><em>daha rahat.</em></h1><p>Bu versiya kataloq qaydaları və dəqiq qiymətlərlə işləyir. Xarici generativ AI xidməti konfiqurasiya edilməyib.</p><div className="prompt-chips"><button onClick={() => setMessage("Anama 40 manatlıq zərif güllər seç")}>Anama 40 AZN-lik zərif seçim</button><button onClick={() => setMessage("25 AZN büdcəm var")}>25 AZN büdcəm var</button><button onClick={() => setMood("Romantik")}>Romantik seçim</button></div></div><div className="assistant-workspace"><section className="chat-panel"><div className="chat-head"><span><Sparkles size={17}/> Florè Assistant</span><small>Kataloq köməkçisi</small></div><div className="messages">{messages.map((item, index) => <p className={item.from} key={index}>{item.text}</p>)}</div><form onSubmit={send}><input value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Məsələn: 30 AZN-lik pastel seçim"/><button aria-label="Mesajı göndər"><ArrowRight size={18}/></button></form></section><section className="recommendation"><div className="builder-controls"><label>Büdcə <input type="number" min="4" max="500" value={budget} onChange={(event) => { setBudget(Number(event.target.value) || 0); setServerSelection(null); }}/><span>AZN</span></label><select value={mood} onChange={(event) => { setMood(event.target.value as Mood | ""); setServerSelection(null); }} aria-label="Əhval seçin"><option value="">İstənilən əhval</option>{moods.map((item) => <option key={item}>{item}</option>)}</select></div><p className="eyebrow">SƏNİN ÜÇÜN SEÇDİK</p>{suggestion.length ? <><div className="assistant-products">{suggestion.map((item) => <div key={item.id}><img src={item.image} alt={item.name}/><span><b>{item.quantity}× {item.name}</b><small>{price(item.quantity * item.price)}</small></span></div>)}</div><div className="recommendation-total"><span>Cəmi</span><b>{price(total)}</b></div><button className="primary" onClick={() => addSelection(suggestion)}>Bu seçimi səbətə əlavə et <ArrowRight size={17}/></button></> : <div className="empty-state">Bu büdcə ilə uyğun seçim tapılmadı.</div>}{serverNote && <p className="assistant-note">{serverNote}</p>}<button className="quiet-button center" onClick={() => go("catalog")}>Kataloqa bax</button></section></div></section>;
 }
 
-function Planner({ occasions, setOccasions, go, user }: { occasions: Occasion[]; setOccasions: (items: Occasion[]) => void; go: (view: View) => void; user: User | null }) {
+function Planner({ go, user }: { go: (view: View) => void; user: User | null }) {
+  const [occasions, setOccasions] = useState<Occasion[]>(() => {
+    if (user) return [];
+    const saved = storage<Occasion[]>("flore-occasions", []);
+    return Array.isArray(saved) ? saved.filter(o => o && typeof o.date === "string" && typeof o.person === "string") : [];
+  });
+  useEffect(() => {
+    if (!user) {
+      try { localStorage.setItem("flore-occasions", JSON.stringify(occasions)); } catch { /* yaddaş bağlıdır */ }
+    }
+  }, [occasions, user]);
   const [form, setForm] = useState({ title: "Ad günü", person: "", date: "", reminder: "3 gün əvvəl" }); const [message, setMessage] = useState("");
-  const token = localStorage.getItem("token") || undefined;
+  const { token } = useAuth();
   useEffect(() => {
     if (!user) return;
     api<{ id: number; title: string; recipient_name: string; event_date: string; reminder: string }[]>("/occasions", { token })
@@ -279,23 +352,23 @@ function Planner({ occasions, setOccasions, go, user }: { occasions: Occasion[];
       .catch(() => setMessage("Planlar yüklənmədi. Server bağlantısını yoxlayın."));
   }, [user, token, setOccasions]);
   const submit = async (event: FormEvent) => {
-    event.preventDefault(); if (!form.person || !form.date) return; setMessage("");
+    event.preventDefault(); if (form.person.trim().length < 2 || !form.date) { setMessage("Adı və tarixi düzgün daxil edin."); return; } setMessage("");
     if (!user) { setOccasions([...occasions, { ...form, id: Date.now() }]); setForm({ title: "Ad günü", person: "", date: "", reminder: "3 gün əvvəl" }); return; }
     try {
       const saved = await api<{ id: number; title: string; recipient_name: string; event_date: string; reminder: string }>("/occasions", { method: "POST", token, body: { title: form.title, recipient_name: form.person, event_date: `${form.date}T00:00:00`, reminder: form.reminder } });
       setOccasions([...occasions, { id: saved.id, title: saved.title, person: saved.recipient_name, date: saved.event_date.slice(0, 10), reminder: saved.reminder }]); setForm({ title: "Ad günü", person: "", date: "", reminder: "3 gün əvvəl" });
-    } catch (error) { setMessage(error instanceof Error ? error.message : "Tarix yadda saxlanmadı."); }
+    } catch (error) { setMessage((error instanceof Error && error.message) || "Tarix yadda saxlanmadı."); }
   };
   const remove = async (occasion: Occasion) => {
     setMessage("");
-    if (user) { try { await api<void>(`/occasions/${occasion.id}`, { method: "DELETE", token }); } catch (error) { setMessage(error instanceof Error ? error.message : "Tarix silinmədi."); return; } }
+    if (user) { try { await api<void>(`/occasions/${occasion.id}`, { method: "DELETE", token }); } catch (error) { setMessage((error instanceof Error && error.message) || "Tarix silinmədi."); return; } }
     setOccasions(occasions.filter((item) => item.id !== occasion.id));
   };
-  return <section className="planner-page"><div className="planner-intro"><p className="eyebrow">ÖZƏL GÜNLƏR</p><h1>Heç bir tarixi<br/><em>unutma.</em></h1><p>{user ? "Planların hesabına bağlı saxlanılır. E-poçt və ya SMS xatırlatmaları hələ konfiqurasiya edilməyib." : "Qonaq rejimində planlar yalnız bu brauzerdə saxlanır. Hesabınla daxil olduqda onlar hesabında qorunur."}</p></div><div className="planner-layout"><form className="occasion-form" onSubmit={submit}><h2>Yeni tarix əlavə et</h2><label>Hadisə<select value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })}>{["Ad günü", "İldönümü", "Sevgililər günü", "Analar günü", "Müəllimlər günü", "Özəl tarix"].map((item) => <option key={item}>{item}</option>)}</select></label><label>Alıcı<input required value={form.person} onChange={(event) => setForm({ ...form, person: event.target.value })} placeholder="Məsələn: Aysel"/></label><label>Tarix<input required type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })}/></label><label>Xatırlatma<select value={form.reminder} onChange={(event) => setForm({ ...form, reminder: event.target.value })}><option>7 gün əvvəl</option><option>3 gün əvvəl</option><option>1 gün əvvəl</option><option>Yalnız həmin gün</option></select></label><button className="primary">Tarixi yadda saxla <CalendarDays size={17}/></button>{message && <p className="planner-message" role="alert">{message}</p>}</form><div className="occasion-list"><div className="list-title"><div><p className="eyebrow">QARŞIDAN GƏLƏN</p><h2>Planların</h2></div><span>{occasions.length} tarix</span></div>{occasions.length ? [...occasions].sort((a, b) => a.date.localeCompare(b.date)).map((occasion) => <article key={occasion.id}><div className="date-pill"><b>{new Date(`${occasion.date}T00:00:00`).getDate()}</b><span>{azMonth(occasion.date)}</span></div><div><h3>{occasion.title}</h3><p>{occasion.person} · {occasion.reminder}</p></div><button onClick={() => remove(occasion)} aria-label="Tarixi sil"><Trash2 size={17}/></button></article>) : <div className="planner-empty"><CalendarDays size={29}/><h3>Hələ plan yoxdur</h3><p>Önəmli bir tarixi əlavə et, vaxtında seçim etməyi unutma.</p><button className="quiet-button" onClick={() => go("catalog")}>Güllərə bax</button></div>}</div></div></section>;
+  return <section className="planner-page"><div className="planner-intro"><p className="eyebrow">ÖZƏL GÜNLƏR</p><h1>Heç bir tarixi<br/><em>unutma.</em></h1><p>{user ? "Planların hesabına bağlı saxlanılır. E-poçt və ya SMS xatırlatmaları hələ konfiqurasiya edilməyib." : "Qonaq rejimində planlar yalnız bu brauzerdə saxlanır. Hesabına bağlı tarixlər üçün əvvəlcə daxil ol."}</p></div><div className="planner-layout"><form className="occasion-form" onSubmit={submit}><h2>Yeni tarix əlavə et</h2><label>Hadisə<select value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })}>{["Ad günü", "İldönümü", "Sevgililər günü", "Analar günü", "Müəllimlər günü", "Özəl tarix"].map((item) => <option key={item}>{item}</option>)}</select></label><label>Alıcı<input required value={form.person} onChange={(event) => setForm({ ...form, person: event.target.value })} placeholder="Məsələn: Aysel"/></label><label>Tarix<input required type="date" value={form.date} onChange={(event) => setForm({ ...form, date: event.target.value })}/></label><label>Xatırlatma<select value={form.reminder} onChange={(event) => setForm({ ...form, reminder: event.target.value })}><option>7 gün əvvəl</option><option>3 gün əvvəl</option><option>1 gün əvvəl</option><option>Yalnız həmin gün</option></select></label><button className="primary">Tarixi yadda saxla <CalendarDays size={17}/></button>{message && <p className="planner-message" role="alert">{message}</p>}</form><div className="occasion-list"><div className="list-title"><div><p className="eyebrow">QARŞIDAN GƏLƏN</p><h2>Planların</h2></div><span>{occasions.length} tarix</span></div>{occasions.length ? [...occasions].sort((a, b) => a.date.localeCompare(b.date)).map((occasion) => <article key={occasion.id}><div className="date-pill"><b>{new Date(`${occasion.date}T00:00:00`).getDate()}</b><span>{azMonth(occasion.date)}</span></div><div><h3>{occasion.title}</h3><p>{occasion.person} · {occasion.reminder}</p></div><button onClick={() => remove(occasion)} aria-label="Tarixi sil"><Trash2 size={17}/></button></article>) : <div className="planner-empty"><CalendarDays size={29}/><h3>Hələ plan yoxdur</h3><p>Önəmli bir tarixi əlavə et, vaxtında seçim etməyi unutma.</p><button className="quiet-button" onClick={() => go("catalog")}>Güllərə bax</button></div>}</div></div></section>;
 }
 
-function Favorites({ favorites, change, toggleFavorite, go }: { favorites: number[]; change: (flower: Flower, delta: number) => void; toggleFavorite: (id: number) => void; go: (view: View) => void }) {
-  const allFlowers = useAllFlowers(); const selected = allFlowers.filter((flower) => favorites.includes(flower.id)); return <section className="favorites-page"><p className="eyebrow">SEVİMLİ GÜLLƏRİN</p><h1>Saxladığın<br/><em>seçimlər.</em></h1>{selected.length ? <div className="product-grid favorite-grid">{selected.map((flower) => <FlowerCard key={flower.id} flower={flower} quantity={0} favorite change={change} toggleFavorite={toggleFavorite}/>)}</div> : <div className="empty-state large"><Heart size={30}/><h2>Hələ sevimli gülün yoxdur</h2><p>Kataloqda ürək işarəsi ilə gülləri saxla.</p><button className="primary" onClick={() => go("catalog")}>Kataloqa keç <ArrowRight size={17}/></button></div>}</section>;
+function Favorites({ cart, favorites, change, toggleFavorite, go }: { cart: CartItem[]; favorites: number[]; change: (flower: Flower, delta: number) => void; toggleFavorite: (id: number) => void; go: (view: View) => void }) {
+  const allFlowers = useAllFlowers(); const selected = allFlowers.filter((flower) => favorites.includes(flower.id)); return <section className="favorites-page"><p className="eyebrow">SEVİMLİ GÜLLƏRİN</p><h1>Saxladığın<br/><em>seçimlər.</em></h1>{selected.length ? <div className="product-grid favorite-grid">{selected.map((flower) => <FlowerCard key={flower.id} flower={flower} quantity={cart.find(item => item.id === flower.id)?.quantity ?? 0} favorite change={change} toggleFavorite={toggleFavorite}/>)}</div> : <div className="empty-state large"><Heart size={30}/><h2>Hələ sevimli gülün yoxdur</h2><p>Kataloqda ürək işarəsi ilə gülləri saxla.</p><button className="primary" onClick={() => go("catalog")}>Kataloqa keç <ArrowRight size={17}/></button></div>}</section>;
 }
 
 function LoyaltyPage({ user, openAuth }: { user: User | null; openAuth: () => void }) {
@@ -314,17 +387,21 @@ type AccountOrder = { id: number; status: string; total_minor: number; delivery_
 type Recipient = { id: number; name: string; phone: string | null; address: string | null; favorite_flowers: string | null };
 
 function AccountPage({ user, openAuth, go }: { user: User | null; openAuth: () => void; go: (view: View) => void }) {
-  const [tab, setTab] = useState<"orders" | "people" | "plans">("orders"); const [orders, setOrders] = useState<AccountOrder[]>([]); const [people, setPeople] = useState<Recipient[]>([]); const [message, setMessage] = useState("");
-  const token = localStorage.getItem("token") || undefined;
+  const [tab, setTab] = useState<"orders" | "people">("orders"); const [orders, setOrders] = useState<AccountOrder[]>([]); const [people, setPeople] = useState<Recipient[]>([]); const [message, setMessage] = useState("");
+  const { token } = useAuth();
   useEffect(() => { if (!user) return; Promise.all([api<AccountOrder[]>("/orders/me", { token }), api<Recipient[]>("/recipients", { token })]).then(([savedOrders, savedPeople]) => { setOrders(savedOrders); setPeople(savedPeople); }).catch(() => setMessage("Hesab məlumatları hazırda yüklənmədi.")); }, [user, token]);
-  const addPerson = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget).entries()); setMessage(""); try { const saved = await api<Recipient>("/recipients", { method: "POST", token, body: data }); setPeople((items) => [saved, ...items]); event.currentTarget.reset(); } catch (error) { setMessage(error instanceof Error ? error.message : "Alıcı yadda saxlanmadı."); } };
+  const addPerson = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = event.currentTarget; const data = Object.fromEntries(new FormData(form).entries()); setMessage(""); try { const saved = await api<Recipient>("/recipients", { method: "POST", token, body: data }); setPeople((items) => [saved, ...items]); form.reset(); } catch (error) { setMessage(error instanceof Error ? error.message : "Alıcı yadda saxlanmadı."); } };
   const removePerson = async (id: number) => { try { await api<void>(`/recipients/${id}`, { method: "DELETE", token }); setPeople((items) => items.filter((item) => item.id !== id)); } catch (error) { setMessage(error instanceof Error ? error.message : "Alıcı silinmədi."); } };
   if (!user) return <section className="account-page guest-account"><p className="eyebrow">FLORÈ HESAB</p><h1>Seçimlərin<br/><em>bir yerdə.</em></h1><p>Sifariş sorğularını, saxladığın alıcıları, özəl günləri və statusunu idarə etmək üçün hesabına daxil ol.</p><button className="primary" onClick={openAuth}>Daxil ol və ya qeydiyyatdan keç <ArrowRight size={17}/></button></section>;
-  return <section className="account-page"><div className="account-hero"><div><p className="eyebrow">FLORÈ HESAB</p><h1>Salam,<br/><em>{user.full_name.split(" ")[0]}.</em></h1><p>Sənin üçün saxlanılan seçimlər, hədiyyə günləri və sifariş sorğuları.</p></div><div className="account-shortcuts"><button onClick={() => go("loyalty")}><span>Statusun</span><b>SILVER+</b><ArrowRight size={16}/></button><button onClick={() => go("favorites")}><span>Sevimlilər</span><b>Güllərə bax</b><ArrowRight size={16}/></button><button onClick={() => go("planner")}><span>Özəl günlər</span><b>Planla</b><ArrowRight size={16}/></button></div></div><div className="account-tabs"><button className={tab === "orders" ? "active" : ""} onClick={() => setTab("orders")}>Sifarişlər</button><button className={tab === "people" ? "active" : ""} onClick={() => setTab("people")}>Alıcılar</button><button className={tab === "plans" ? "active" : ""} onClick={() => setTab("plans")}>Abunəliklər</button></div>{tab === "orders" && <section className="account-panel"><div className="panel-title"><div><p className="eyebrow">SİFARİŞ SORĞULARI</p><h2>Gözləyən və keçmiş seçimlər</h2></div><button className="quiet-button" onClick={() => go("catalog")}>Yeni seçim <ArrowRight size={16}/></button></div>{orders.length ? <div className="order-list">{orders.map((order) => <article key={order.id}><span>#{order.id}</span><div><b>{order.status === "request" ? "Təsdiq gözləyir" : order.status === "confirmed" ? "Təsdiqləndi" : order.status === "completed" ? "Tamamlandı" : "Yeniləndi"}</b><small>{new Date(order.created_at).toLocaleDateString("az-AZ")}</small></div><strong>{minorPrice(order.total_minor)}</strong></article>)}</div> : <div className="account-empty"><ShoppingBag size={25}/><p>Hələ hesabına bağlı sifariş sorğusu yoxdur.</p></div>}</section>}{tab === "people" && <section className="account-panel people-panel"><div className="panel-title"><div><p className="eyebrow">SAXLANILMIŞ ALICILAR</p><h2>Növbəti hədiyyə üçün</h2></div></div><div className="people-grid"><form onSubmit={addPerson}><label>Ad, soyad<input name="name" required minLength={2} placeholder="Məsələn: Aysel Məmmədova"/></label><label>Telefon<input name="phone" type="tel" placeholder="+994 50 000 00 00"/></label><label>Ünvan<input name="address" placeholder="Rayon və ünvan"/></label><label>Sevdiyi güllər<input name="favorite_flowers" placeholder="Məsələn: pion, lalə"/></label><button className="primary">Alıcını yadda saxla <Check size={16}/></button></form><div className="people-list">{people.length ? people.map((person) => <article key={person.id}><div><b>{person.name}</b><p>{person.phone || "Telefon qeyd edilməyib"}</p>{person.favorite_flowers && <small>{person.favorite_flowers}</small>}</div><button onClick={() => removePerson(person.id)} aria-label={`${person.name} sil`}><Trash2 size={16}/></button></article>) : <div className="account-empty"><p>Hələ alıcı əlavə edilməyib.</p></div>}</div></div></section>}{tab === "plans" && <section className="account-panel subscription-panel"><p className="eyebrow">GÜL ABUNƏLİYİ</p><h2>Abunəlik üçün<br/><em>hazırlıq mərhələsi.</em></h2><p>Avtomatik təkrarlanan göndəriş və ödəniş hələ aktiv deyil. Bu funksiya yalnız etibarlı ödəniş provayderi və aydın istifadəçi icazəsi ilə açılacaq.</p><button className="quiet-button" onClick={() => go("planner")}>Özəl günlərə keç <ArrowRight size={16}/></button></section>}{message && <p className="account-message" role="alert">{message}</p>}</section>;
+  return <section className="account-page"><div className="account-hero"><div><p className="eyebrow">FLORÈ HESAB</p><h1>Salam,<br/><em>{user.full_name.split(" ")[0]}.</em></h1><p>Sənin üçün saxlanılan seçimlər, hədiyyə günləri və sifariş sorğuları.</p></div><div className="account-shortcuts"><button onClick={() => go("loyalty")}><span>Statusun</span><b>{user.loyalty_level?.toUpperCase() || "Statusa bax"}</b><ArrowRight size={16}/></button><button onClick={() => go("favorites")}><span>Sevimlilər</span><b>Güllərə bax</b><ArrowRight size={16}/></button><button onClick={() => go("planner")}><span>Özəl günlər</span><b>Planla</b><ArrowRight size={16}/></button></div></div><div className="account-tabs"><button className={tab === "orders" ? "active" : ""} onClick={() => setTab("orders")}>Sifarişlər</button><button className={tab === "people" ? "active" : ""} onClick={() => setTab("people")}>Alıcılar</button></div>{tab === "orders" && <section className="account-panel"><div className="panel-title"><div><p className="eyebrow">SİFARİŞ SORĞULARI</p><h2>Gözləyən və keçmiş seçimlər</h2></div><button className="quiet-button" onClick={() => go("catalog")}>Yeni seçim <ArrowRight size={16}/></button></div>{orders.length ? <div className="order-list">{orders.map((order) => <article key={order.id}><span>#{order.id}</span><div><b>{order.status === "request" ? "Təsdiq gözləyir" : order.status === "confirmed" ? "Təsdiqləndi" : order.status === "completed" ? "Tamamlandı" : "Yeniləndi"}</b><small>{new Date(order.created_at).toLocaleDateString("az-AZ")}</small></div><strong>{minorPrice(order.total_minor)}</strong></article>)}</div> : <div className="account-empty"><ShoppingBag size={25}/><p>Hələ hesabına bağlı sifariş sorğusu yoxdur.</p></div>}</section>}{tab === "people" && <section className="account-panel people-panel"><div className="panel-title"><div><p className="eyebrow">SAXLANILMIŞ ALICILAR</p><h2>Növbəti hədiyyə üçün</h2></div></div><div className="people-grid"><form onSubmit={addPerson}><label>Ad, soyad<input name="name" required minLength={2} placeholder="Məsələn: Aysel Məmmədova"/></label><label>Telefon<input name="phone" type="tel" placeholder="+994 50 000 00 00"/></label><label>Ünvan<input name="address" placeholder="Rayon və ünvan"/></label><label>Sevdiyi güllər<input name="favorite_flowers" placeholder="Məsələn: pion, lalə"/></label><button className="primary">Alıcını yadda saxla <Check size={16}/></button></form><div className="people-list">{people.length ? people.map((person) => <article key={person.id}><div><b>{person.name}</b><p>{person.phone || "Telefon qeyd edilməyib"}</p>{person.favorite_flowers && <small>{person.favorite_flowers}</small>}</div><button onClick={() => removePerson(person.id)} aria-label={`${person.name} sil`}><Trash2 size={16}/></button></article>) : <div className="account-empty"><p>Hələ alıcı əlavə edilməyib.</p></div>}</div></div></section>}{message && <p className="account-message" role="alert">{message}</p>}</section>;
 }
 
-function Checkout({ cart, change, go, user, complete }: { cart: CartItem[]; total: number; change: (flower: Flower, delta: number) => void; go: (view: View) => void; user: User | null; complete: (order: Order) => void }) {
-  const [note, setNote] = useState(""); const [cardStyle, setCardStyle] = useState("rose");
+function bakuToday() {
+  return new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Baku" }).format(new Date());
+}
+
+function Checkout({ plan, detach, cart, total, change, go, user, complete }: { plan: BouquetPlan | null; detach: () => void; cart: CartItem[]; total: number; change: (flower: Flower, delta: number) => void; go: (view: View) => void; user: User | null; complete: (order: Order) => void }) {
+  const [note, setNote] = useState(""); const [cardStyle, setCardStyle] = useState<"rose" | "ivory" | "night">("rose");
   const [zone, setZone] = useState<DeliveryZone>(""); const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "error">("idle"); const [message, setMessage] = useState(""); const [submitting, setSubmitting] = useState(false);
   const { token } = useAuth();
@@ -349,6 +426,11 @@ function Checkout({ cart, change, go, user, complete }: { cart: CartItem[]; tota
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (lock.current || quoteState === "loading") return;
+    if (plan && !selectionMatchesPlan(cart, plan)) {
+      setInvalid("");
+      setMessage("Gül seçimi dəyişib. Planı yeniləyin və ya sifarişdən çıxarın.");
+      return;
+    }
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form).entries()) as Record<string, string>;
     const messages: Record<string, string> = {
@@ -369,13 +451,20 @@ function Checkout({ cart, change, go, user, complete }: { cart: CartItem[]; tota
       }
       values[name] = value;
     }
+    const date = form.elements.namedItem("delivery_date") as HTMLInputElement;
+    if (!date.validity.valid || (date.value && date.value < bakuToday())) {
+      setMessage("Bu günə və ya sonrakı günlərə aid tarix seçin.");
+      setInvalid("delivery_date");
+      date.focus();
+      return;
+    }
     if (!zone || !quote) { setRetry((n) => n + 1); return; }
     lock.current = true;
     setInvalid("");
     setSubmitting(true);
     setMessage("");
     try {
-      const order = await api<Order>("/orders/request", { method: "POST", token, body: { contact_name: values.contact_name, phone: values.phone, recipient_name: values.recipient_name, address: values.address, delivery_zone: zone, delivery_date: values.delivery_date || null, delivery_slot: values.delivery_slot || null, note, card_style: cardStyle, items } });
+      const order = await api<Order>("/orders/request", { method: "POST", token, body: { contact_name: values.contact_name, phone: values.phone, recipient_name: values.recipient_name, address: values.address, delivery_zone: zone, delivery_date: values.delivery_date || null, delivery_slot: values.delivery_slot || null, note, card_style: cardStyle, bouquet_plan_id: plan?.id, items } });
       complete(order);
     } catch (error) {
       setMessage((error instanceof Error && error.message) || "Sifarişi təsdiqləmək mümkün olmadı. Bağlantını yoxlayın.");
@@ -389,11 +478,18 @@ function Checkout({ cart, change, go, user, complete }: { cart: CartItem[]; tota
         <label>Telefon<input name="phone" aria-invalid={invalid === "phone"} defaultValue={user?.phone ?? ""} maxLength={30} required type="tel" minLength={5} placeholder="+994 50 000 00 00"/>{invalid === "phone" && <small role="alert" className="summary-error">{message}</small>}</label></div></section>
       <section><h2>2. Çatdırılma</h2><label>Alıcının adı<input name="recipient_name" aria-invalid={invalid === "recipient_name"} maxLength={100} required minLength={2} placeholder="Alıcının adı"/>{invalid === "recipient_name" && <small role="alert" className="summary-error">{message}</small>}</label>
         <label>Ünvan<input name="address" aria-invalid={invalid === "address"} defaultValue={user?.address ?? ""} maxLength={255} required minLength={5} placeholder="Rayon, küçə, bina və mənzil"/>{invalid === "address" && <small role="alert" className="summary-error">{message}</small>}</label>
-        <label>Çatdırılma ərazisi<select name="delivery_zone" aria-invalid={invalid === "delivery_zone"} value={zone} onChange={(event) => setZone(event.target.value as DeliveryZone)} required><option value="">Ərazini seçin</option><option value="central">Mərkəzi Bakı rayonları</option><option value="outer">Bakı ətrafı, Abşeron, Sumqayıt, Xırdalan</option></select>{invalid === "delivery_zone" && <small role="alert" className="summary-error">{message}</small>}</label><div className="two-input"><label>Tarix<input name="delivery_date" type="date"/></label>
+        <label>Çatdırılma ərazisi<select name="delivery_zone" aria-invalid={invalid === "delivery_zone"} value={zone} onChange={(event) => setZone(event.target.value as DeliveryZone)} required><option value="">Ərazini seçin</option><option value="central">Mərkəzi Bakı rayonları</option><option value="outer">Bakı ətrafı, Abşeron, Sumqayıt, Xırdalan</option></select>{invalid === "delivery_zone" && <small role="alert" className="summary-error">{message}</small>}</label><div className="two-input"><label>Tarix<input name="delivery_date" type="date" min={bakuToday()} aria-invalid={invalid === "delivery_date"}/>{invalid === "delivery_date" && <small role="alert" className="summary-error">{message}</small>}</label>
         <label>Vaxt aralığı<select name="delivery_slot" defaultValue=""><option value="">Dəqiqləşdiriləcək</option><option>10:00–13:00</option><option>13:00–16:00</option><option>16:00–19:00</option></select></label></div><div className="delivery-unavailable"><Clock3 size={18}/><span><b>Vaxt aralığı ilkin seçimdir.</b> Sorğu qeydə alınır, yekun uyğunluğu Florè komandası təsdiqləyir.</span></div></section>
-      <section><h2>3. Təbrik kartı</h2><div className="card-styles">{["rose", "ivory", "night"].map((style) => <button className={cardStyle === style ? `note-card ${style} selected` : `note-card ${style}`} type="button" key={style} onClick={() => setCardStyle(style)} aria-label="Kart dizaynını seç">Florè</button>)}</div><label>Mesajın<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={180} placeholder="Qısa bir təbrik yazın"/></label></section></div>
-    <aside className="order-summary"><p className="eyebrow">SİFARİŞ XÜLASƏSİ</p>{cart.map((item) => <div className="summary-item" key={item.id}><img src={item.image} alt={item.name}/><span><b>{item.name}</b><small>{price(item.price)} / ədəd</small></span><div className="summary-counter"><button type="button" disabled={submitting} onClick={() => change(item, -1)} aria-label={`${item.name} sayını azalt`}><Minus size={13}/></button><b>{item.quantity}</b><button type="button" disabled={submitting || item.quantity >= 99} onClick={() => change(item, 1)} aria-label={`${item.name} sayını artır`}><Plus size={13}/></button></div><strong>{price(item.price * item.quantity)}</strong></div>)}
-      <div className="price-breakdown"><span><i>Aralıq cəm</i><b>{quote ? minorPrice(quote.subtotal_minor) : "—"}</b></span><span><i>Çatdırılma</i><b>{quote ? minorPrice(quote.delivery_minor) : "Ərazi seçin"}</b></span>{quote?.discount_minor ? <span className="discount-line"><i>{quote.loyalty_label} endirimi ({quote.discount_percent}%)</i><b>−{minorPrice(quote.discount_minor)}</b></span> : null}</div><div className="summary-total"><span>Yekun</span><b>{quote ? minorPrice(quote.total_minor) : "—"}</b></div>{quoteState === "loading" && <p className="summary-note">Server məbləği hesablayır…</p>}{!invalid && message && <p className="summary-error" role="alert">{message}</p>}<fieldset><legend>Ödəniş</legend><label><input type="radio" name="payment" defaultChecked/> Çatdırılmada nağd / kartla</label><p>Onlayn ödəniş hələ aktiv deyil.</p></fieldset>{quoteState === "error"
+      <section><h2>3. Təbrik kartı</h2><GreetingCards style={cardStyle} onChange={setCardStyle} note={note}/><label>Mesajın<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={180} placeholder="Qısa bir təbrik yazın"/></label></section></div>
+    <aside className="order-summary"><p className="eyebrow">SİFARİŞ XÜLASƏSİ</p>
+        {plan && <section className="attached-plan">
+          <strong>Buket planı</strong>
+          <p>{plan.style} · {plan.shape} · {plan.wrapping}</p>
+          {!selectionMatchesPlan(cart, plan) && <p role="alert">Gül seçimi dəyişib. Planı yeniləyin və ya sifarişdən çıxarın.</p>}
+          <button type="button" disabled={submitting} onClick={() => go("studio")}>Planı yenilə</button>
+          <button type="button" disabled={submitting} onClick={detach}>Planı çıxar</button>
+        </section>}{cart.map((item) => <div className="summary-item" key={item.id}><img src={item.image} alt={item.name}/><span><b>{item.name}</b><small>{price(item.price)} <span>/ ədəd</span></small></span><div className="summary-counter"><button type="button" disabled={submitting} onClick={() => change(item, -1)} aria-label={`${item.name} sayını azalt`}><Minus size={13}/></button><b>{item.quantity}</b><button type="button" disabled={submitting || item.quantity >= 99} onClick={() => change(item, 1)} aria-label={`${item.name} sayını artır`}><Plus size={13}/></button></div><strong>{price(item.price * item.quantity)}</strong></div>)}
+      <div className="price-breakdown"><span><i>Aralıq cəm</i><b>{minorPrice(quote?.subtotal_minor ?? Math.round(total * 100))}</b></span><span><i>Çatdırılma</i><b>{quote ? minorPrice(quote.delivery_minor) : zone ? "Hesablanmayıb" : "Ərazi seçin"}</b></span>{quote?.discount_minor ? <span className="discount-line"><i>{quote.loyalty_label} endirimi ({quote.discount_percent}%)</i><b>−{minorPrice(quote.discount_minor)}</b></span> : null}</div><div className="summary-total"><span>Yekun</span><b>{minorPrice(quote?.total_minor ?? Math.round(total * 100))}</b></div>{!quote && <p className="summary-note">İlkin məbləğdir. Çatdırılma haqqı və mümkün endirim ərazi seçildikdən sonra hesablanır.</p>}{quoteState === "loading" && <p className="summary-note">Server məbləği hesablayır…</p>}{!invalid && message && <p className="summary-error" role="alert">{message}</p>}<fieldset><legend>Ödəniş</legend><label><input type="radio" name="payment" defaultChecked/> Çatdırılmada nağd / kartla</label><p>Onlayn ödəniş hələ aktiv deyil.</p></fieldset>{quoteState === "error"
         ? <button type="button" className="primary" onClick={() => setRetry((n) => n + 1)}>Qiyməti yenidən hesabla</button>
         : <button type="submit" className="primary" disabled={quoteState === "loading" || submitting}>
           {submitting ? "Sorğu göndərilir…" : quoteState === "loading" ? "Hesablanır…" : <>Sifarişi təsdiqlə <ArrowRight size={17}/></>}
@@ -401,7 +497,36 @@ function Checkout({ cart, change, go, user, complete }: { cart: CartItem[]; tota
 }
 
 function Cart({ drawer, close, cart, total, change, go }: { drawer: boolean; close: () => void; cart: CartItem[]; total: number; change: (flower: Flower, delta: number) => void; go: (view: View) => void }) {
-  return <><button className={drawer ? "cart-overlay open" : "cart-overlay"} onClick={close} aria-label="Səbəti bağla"/><aside className={drawer ? "cart-drawer open" : "cart-drawer"} inert={!drawer} aria-label="Səbət"><button className="drawer-close" onClick={close} aria-label="Səbəti bağla"><X/></button><p className="eyebrow">SƏBƏTİN</p><h2>Seçimin</h2>{cart.length ? <><div className="drawer-list">{cart.map((item) => <article key={item.id}><img src={item.image} alt={item.name}/><div><h3>{item.name}</h3><p>{price(item.price)} / ədəd</p><div className="mini-counter"><button onClick={() => change(item, -1)}><Minus size={13}/></button><b>{item.quantity}</b><button onClick={() => change(item, 1)}><Plus size={13}/></button></div></div><strong>{price(item.price * item.quantity)}</strong></article>)}</div><div className="drawer-total"><span>Cəmi</span><b>{price(total)}</b></div><button className="primary full" onClick={() => { close(); go("checkout"); }}>Sifarişi tamamla <ArrowRight size={17}/></button></> : <div className="drawer-empty"><ShoppingBag size={28}/><p>Səbətiniz hələ boşdur.</p></div>}</aside></>;
+  const panel = useRef<HTMLElement>(null);
+  const onClose = useRef(close);
+  onClose.current = close;
+  useEffect(() => {
+    if (!drawer) return;
+    const previous = document.activeElement;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panel.current?.querySelector("button")?.focus();
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose.current();
+      if (event.key !== "Tab") return;
+      const buttons = panel.current?.querySelectorAll("button:not(:disabled)");
+      if (!buttons?.length) return;
+      const first = buttons[0] as HTMLButtonElement;
+      const last = buttons[buttons.length - 1] as HTMLButtonElement;
+      if (document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = overflow;
+      document.removeEventListener("keydown", onKey);
+      if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+    };
+  }, [drawer]);
+  if (!drawer) return null;
+  return <><button className="cart-overlay open" tabIndex={-1} aria-hidden="true" onClick={close}/><aside ref={panel} className="cart-drawer open" role="dialog" aria-modal="true" aria-label="Səbət"><button className="drawer-close" onClick={close} aria-label="Səbəti bağla"><X/></button><p className="eyebrow">SƏBƏTİN</p><h2>Seçimin</h2>{cart.length ? <><div className="drawer-list">{cart.map((item) => <article key={item.id}><img src={item.image} alt={item.name}/><div><h3>{item.name}</h3><p>{price(item.price)} <span>/ ədəd</span></p><div className="mini-counter"><button aria-label={`${item.name} sayını azalt`} onClick={() => change(item, -1)}><Minus size={13}/></button><b>{item.quantity}</b><button disabled={item.quantity >= 99} aria-label={`${item.name} sayını artır`} onClick={() => change(item, 1)}><Plus size={13}/></button></div></div><strong>{price(item.price * item.quantity)}</strong></article>)}</div><div className="drawer-total"><span>Cəmi</span><b>{price(total)}</b></div><button className="quiet-button studio-link" onClick={() => go("studio")}><Flower2 size={17}/> Buket planı hazırla</button><button className="primary full" onClick={() => { close(); go("checkout"); }}>Sifarişi tamamla <ArrowRight size={17}/></button></> : <div className="drawer-empty"><ShoppingBag size={28}/><p>Səbətiniz hələ boşdur.</p></div>}</aside></>;
 }
 
-function Footer({ go, registerCompany }: { go: (view: View) => void; registerCompany: () => void }) { return <footer><div><button className="footer-brand" onClick={() => go("home")}>Florè</button><p>Gülləri öz zövqünlə seç, hadisəni öz dilinlə bəzə.</p></div><div><p className="footer-label">KƏŞF ET</p><button onClick={() => go("catalog")}>Güllər</button><button onClick={() => go("services")}>Xidmətlər</button><button onClick={() => go("decor")}>Dekor arxivi</button><button onClick={() => go("planner")}>Özəl günlər</button></div><div><p className="footer-label">MƏLUMAT</p><button onClick={() => go("delivery")}>Çatdırılma və ödəniş</button><button onClick={() => go("loyalty")}>Statuslar</button><button onClick={() => go("assistant")}>Süni intellekt köməkçisi</button><button onClick={registerCompany}>Şirkət kimi qoşul</button><p>Əlaqə və sosial hesablar biznes tərəfindən təsdiqləndikdə burada yerləşdiriləcək.</p></div><small>© {new Date().getFullYear()} Florè · Məxfilik və istifadə qaydaları konfiqurasiya mərhələsindədir.</small></footer>; }
+function Footer({ go, registerCompany }: { go: (view: View) => void; registerCompany: () => void }) { return <footer><div><button className="footer-brand" onClick={() => go("home")}>Florè</button><p>Gülləri öz zövqünlə seç, hadisəni öz dilinlə bəzə.</p></div><div><p className="footer-label">KƏŞF ET</p><button onClick={() => go("catalog")}>Güllər</button><button onClick={() => go("services")}>Xidmətlər</button><button onClick={() => go("planner")}>Özəl günlər</button></div><div><p className="footer-label">MƏLUMAT</p><button onClick={() => go("delivery")}>Çatdırılma və ödəniş</button><button onClick={() => go("loyalty")}>Statuslar</button><button onClick={() => go("assistant")}>Süni intellekt köməkçisi</button><button onClick={registerCompany}>Şirkət kimi qoşul</button><button onClick={() => go("contact")}>Bizimlə əlaqə</button><ContactLinks /></div><small>© {new Date().getFullYear()} Florè · Bakı</small></footer>; }

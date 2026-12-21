@@ -1,0 +1,105 @@
+.catalog-tools .mood-row{
+  flex-wrap: wrap;
+  overflow: visible;
+  min-width: 0;
+  margin-inline: 0;
+  row-gap: 9px;
+}
+.catalog-tools .mood-row button{ min-height: 38px; }
+@media (max-width: 1160px) {
+  .catalog-page .catalog-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .catalog-tools .search { width: 100%; max-width: none; margin-bottom: 0; }
+}
+.unavailable-items { margin: 20px; padding: 18px; background: var(--blush); }
+.unavailable-items button { color: var(--wine); text-decoration: underline; margin-inline: 10px; }
+.greeting-choices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.greeting-choices button {
+  padding: 3px; border: 0; font: inherit; font-size: 13px; color: var(--ink);
+  background: none; display: grid; gap: 9px; align-content: start;
+}
+.greeting-choices button[aria-pressed=true] { font-weight: 700; }
+.stationery {
+  position: relative; isolation: isolate; overflow: hidden; display: grid; place-items: center;
+  border-radius: 8px; min-height: 72px; border: 1px solid #68334530;
+}
+.stationery.rose { background: radial-gradient(ellipse at 5% 15%, #f1a9af, transparent 50%), #ffe2df; color: #742644; }
+.stationery.ivory { background: linear-gradient(132deg,#ebe2c4,#fffaf0 58%,#efe7ce); color: #4e5936; }
+.stationery.night { background: radial-gradient(ellipse at top right, #764968, transparent 75%), #2c1834; color: #ffe4c8; }
+.stationery::before { content: ""; position: absolute; inset: 6px; border: 1px solid currentColor; opacity: .36; border-radius: 3px; z-index: -1; }
+.greeting-choices [aria-pressed=true] .stationery { outline: 2px solid var(--wine); outline-offset: 2px; }
+.card-tick { position: absolute; top: 10px; right: 10px; }
+.card-preview { grid-template-columns: minmax(0, 1fr); margin-block: 16px 22px; padding: 24px; min-height: 186px; gap: 12px; }
+.checkout-fields .card-preview p {
+  font: italic 500 clamp(21px, 2.2vw, 30px)/1.3 var(--serif);
+  color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; text-align: center; margin: 0; max-width: 100%; min-width: 0;
+}
+.card-preview span { font: 500 20px/1 var(--serif); }
+.contact-links { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+.contact-links:not(:empty) { margin-top: 14px; }
+.contact-links a { color: inherit; display: inline-flex; gap: 6px; align-items: center; text-decoration: underline; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.contact-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6vw; margin: 6vw auto; width: min(92%, 1100px); }
+.contact-page h1 { font: 500 clamp(45px, 6vw, 82px)/1.05 var(--serif); margin-block: 16px; }
+.contact-page p { line-height: 1.7; }
+.contact-page form, .contact-page label { display: grid; gap: 10px; }
+.contact-page form { border-radius: 16px; padding: clamp(20px, 3vw, 40px); gap: 20px; background: var(--blush); }
+.contact-page :is(input, textarea) { border-radius: 8px; padding: 12px; background: var(--card); color: var(--ink); border: 1px solid var(--line); min-width: 0; width: 100%; font: inherit; }
+@media (max-width: 720px) {
+  .contact-page { grid-template-columns: minmax(0, 1fr); }
+  .greeting-choices button { font-size: 12px; }
+}
+
+/* Uzun qeydiyyat forması öz panelində sürüşür. Google ilə giriş yuxarıda qalır. */
+.auth-layer { padding: 12px; grid-template-rows: minmax(0, 1fr); }
+.auth-layer .auth-modal { max-height: min(800px, calc(100dvh - 24px)); }
+.auth-modal .auth-floral { min-height: 0; }
+.auth-modal .auth-form-panel { min-width: 0; padding-bottom: max(22px, env(safe-area-inset-bottom)); }
+.auth-modal .google-slot { display: flex; justify-content: center; max-width: 100%; min-width: 0; }
+.auth-modal .forgot-link { color: var(--wine); min-height: 34px; padding: 4px 0; border: none; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; background: transparent; justify-self: start; }
+.auth-modal .auth-or { margin: 10px 0; }
+.auth-modal .auth-google-note { margin: 0 0 12px; padding: 0; border: none; }
+.auth-modal .company-register-link { margin: 0 0 12px; }
+@media (max-height: 780px) {
+  .auth-modal .auth-form-panel { padding: 24px clamp(20px,3vw,38px); }
+  .auth-modal .auth-form-panel h2 { font-size: clamp(32px, 4vw, 40px); }
+  .auth-modal .auth-intro { margin: 8px 0 12px; }
+  .auth-modal .auth-tabs { margin-bottom: 8px; }
+  .auth-modal form { gap: 8px; }
+  .auth-modal :is(input, select) { min-height: 42px; }
+}
+@media (max-width: 690px) {
+  .auth-layer { padding: 0; }
+  .auth-layer .auth-modal { max-height: 96dvh; }
+  .auth-modal .auth-form-panel { padding-inline: clamp(12px, 5vw, 28px); }
+}
+
+.catalog-results {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between;
+  gap:12px; margin-block: 16px 22px; font-size:14px; color:var(--ink);
+}
+.catalog-results select {
+  width:auto; min-height:42px; padding:0 14px; border:1px solid var(--line); border-radius:24px;
+  color:inherit; background:transparent; font:inherit; cursor:pointer;
+}
+.catalog-results option { color: CanvasText; background: Canvas; }
+.counter button:disabled { opacity:.4; cursor:default; }
+.flower-card .product-detail > div:first-child { min-width:0; overflow-wrap:anywhere; }
+.flower-card .flower-story { overflow-wrap:anywhere; }
+button:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid currentColor; outline-offset:3px; }
+@media (max-width: 1160px) {
+  .site-header .mobile-nav.open { max-height:calc(100dvh - 82px); overflow-y:auto; overscroll-behavior:contain; }
+}
+
+.studio-link { width:100%; justify-content:center; margin:0 0 12px; min-height:40px; }
+.attached-plan { padding:16px; background:var(--blush); border-radius:12px; margin-bottom:12px; }
+.attached-plan button { border:0; background:transparent; font:inherit; cursor:pointer; padding:10px 12px 0 0; font-size:14px; color:inherit; text-decoration:underline; }
+.preparation-details { overflow-wrap:anywhere; margin-block:12px; }
+.preparation-details summary { cursor:pointer; font-weight:600; }
+
+@media (min-width: 800px) and (max-width: 1000px) {
+  .services-page .services-hero { display:grid; grid-template-columns:1fr 42%; gap:36px; align-items:center; }
+  .services-page .services-hero img { width:100%; height:410px; object-fit:cover; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .cart-drawer.open { animation: drawerEnter .2s ease-out; }
+  @keyframes drawerEnter { from { opacity:.2; transform:translateX(20px); } }
+}

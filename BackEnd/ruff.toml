@@ -1,0 +1,5 @@
+target-version = "py310"
+
+# FastAPI bu bəyanatları sorğunu emal edərkən həll edir.
+[lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Depends", "fastapi.Query"]

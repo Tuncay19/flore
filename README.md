@@ -9,7 +9,7 @@ Florè Bakı üçün fərdi gül seçim və sifariş platformasıdır. Müştər
 - Açıq və tünd görünüş rejimi
 - Axtarış, əhval filtrləri, sevimlilər və səbət
 - Giriş və qeydiyyat interfeysi
-- Xidmətlər, dekor, çatdırılma və özəl günlər bölmələri
+- Xidmətlər, çatdırılma və özəl günlər bölmələri
 - Buket studiyası: strukturlaşdırılmış gül planı, stil/forma/qablaşdırma seçimləri, düzəlişlər və sifarişə əlavə etmə
 - Serverdə buket planının yoxlanması və sifarişdə gül növləri ilə miqdarların tutuşdurulması
 
@@ -46,14 +46,21 @@ Vite adətən `http://localhost:5173` ünvanında açılır. Frontend `/api` sor
 
 Mövcud bazada server ilk açılışda `bouquet_plans` cədvəlindən köhnə şəkil ünvanı və xidmət statusu sütunlarını silir. Planlar, gül siyahıları və sifariş əlaqələri qalır. Bu keçid üçün SQLite 3.35 və ya daha yeni versiyadan, yaxud PostgreSQL-dən istifadə edin.
 
+- Serverin istehsal mühitində `APP_ENV=production` və ən azı 32 simvolluq, təsadüfi `SECRET_KEY` təyin edin. Lokal rejimdə açar boş olduqda server hər açılışda yeni açar yaradır, əvvəlki giriş sessiyaları bitir.
 - Google girişi üçün `frontend/.env.example` faylındakı `VITE_GOOGLE_CLIENT_ID` və `BackEnd/.env.example` faylındakı `GOOGLE_CLIENT_ID` eyni Google OAuth Web client ID olmalıdır.
 - Ödəniş inteqrasiyası konfiqurasiya edilməyib; sifariş axınını canlı ödəniş kimi təqdim etməyin.
 - `.env` fayllarını və real açarları GitHub-a göndərməyin. `.env.example` faylları yalnız nümunə dəyərlər saxlayır.
 
-## Yoxlama qeydi
+## Mağaza və hesab bərpası
 
-Bu branch-də frontend üçün `npm run build` uğurla tamamlanıb. Backend testləri bu təhvil zamanı icra edilməyib.
+- Səhifə ünvanları `?view=catalog`, `?view=services`, `?view=contact` və `?view=dashboard&tab=orders` formasındadır. Panelə giriş hesabın roluna görə yoxlanılır.
+- Səbətdəki məhsul kodları və sayları eyni brauzerdə saxlanır. Sifariş təsdiqlənəndə seçim təmizlənir. Məbləği server hesablayır.
+- Server yenidən başlayanda `is_listed` sütunu əlavə olunur və məlum sınaq məhsulu ictimai satışdan çıxarılır. Köhnə sifarişlər və məhsulun idarəetmə qeydi qalır. Digər kompüterdə açılan tunel üçün həmin kompüterdə də kodu yeniləyin, serveri yenidən başladın və ön tərəfin yeni versiyasını işə salın.
+- Şifrə bərpası üçün yalnız `BackEnd/.env` daxilində `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` və `SMTP_SECURITY` təyin edilir. 465 portu üçün `ssl`, 587 üçün `starttls` seçin. Kod 10 dəqiqə və ən çox 5 cəhd üçün keçərlidir. Sorğu tezliyi bir server prosesi daxilində məhdudlaşdırılır. Bərpa tamamlananda köhnə giriş sessiyaları bağlanır.
+- Əlaqə forması mesajları admin panelinin **Mesajlar** bölməsinə yazır. Telefon, e-poçt və sosial keçidlər üçün `frontend/.env.example` faylındakı ictimai əlaqə sahələrini `frontend/.env` daxilində doldurub saytı yenidən yığın. Sosial keçidlər `https://` ilə başlamalıdır.
 
-Branch: `codex/flore-complete-update`.
+## Yoxlamalar
 
-GitHub `main` branch-ində bu branch-in başladığı commit-dən sonra əlavə yeniliklər var. Rebase zamanı 11 faylda konflikt yarandı; merge etməzdən əvvəl həmin fərqləri həll edib funksiyaları yenidən yoxlamaq lazımdır. Bu branch hələ `main`-ə birləşdirilməyib.
+Layihənin kök qovluğunda `npm run typecheck --prefix frontend`, `npm run lint --prefix frontend` və `npm run build --prefix frontend` əmrlərini işlədin.
+
+Backend mühitində `BackEnd` qovluğuna keçin. `python -m pip install pytest httpx pyflakes ruff` ilə yoxlama alətlərini quraşdırın. `python -m pytest -q tests` testləri işə salır, `python -m pyflakes app tests` və `ruff check app tests` isə kodu yoxlayır.

@@ -26,7 +26,7 @@ def create_order(
     product_ids = {pid for pid, _ in lines}
     products = {
         p.id: p
-        for p in db.scalars(select(models.Product).where(models.Product.id.in_(product_ids))).all()
+        for p in db.scalars(select(models.Product).where(models.Product.id.in_(product_ids), models.Product.is_listed.is_(True))).all()
     }
     if len(products) != len(product_ids):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Məhsul tapılmadı")

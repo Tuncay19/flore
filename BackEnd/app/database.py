@@ -1,7 +1,8 @@
 import os
 from pathlib import Path
+
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.orm import declarative_base, sessionmaker
 
 # Eyni backend müxtəlif iş qovluqlarından başladılanda da eyni sifarişlər açılır.
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "flowershop.db"

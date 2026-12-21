@@ -75,7 +75,7 @@ export default function GoogleButton({ onSuccess, onError }: Props) {
           theme: "outline",
           size: "large",
           text: "continue_with",
-          width: 320,
+          width: Math.min(320, slot.current.clientWidth),
         });
       })
       .catch(() => latest.current.onError(latest.current.t("google.loadFailed")));

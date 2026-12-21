@@ -12,15 +12,19 @@ optional_bearer = HTTPBearer(auto_error=False)
 _BAD_TOKEN = "Token yanlışdır və ya vaxtı bitib"
 
 
+def _session_user(token: str, db: Session) -> models.User:
+    session = decode_access_token(token)
+    user = db.get(models.User, session[0]) if session else None
+    if not user or not session or user.session_version != session[1]:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, _BAD_TOKEN)
+    return user
+
+
 def get_current_user(
     creds: HTTPAuthorizationCredentials = Depends(bearer),
     db: Session = Depends(get_db),
 ) -> models.User:
-    user_id = decode_access_token(creds.credentials)
-    user = db.get(models.User, user_id) if user_id else None
-    if not user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, _BAD_TOKEN)
-    return user
+    return _session_user(creds.credentials, db)
 
 
 def get_optional_user(
@@ -30,11 +34,7 @@ def get_optional_user(
     """Token yoxdursa qonaq (None). Token var, amma yanlışdırsa 401: xal səssizcə itməsin."""
     if creds is None:
         return None
-    user_id = decode_access_token(creds.credentials)
-    user = db.get(models.User, user_id) if user_id else None
-    if not user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, _BAD_TOKEN)
-    return user
+    return _session_user(creds.credentials, db)
 
 
 def require_admin(user: models.User = Depends(get_current_user)) -> models.User:

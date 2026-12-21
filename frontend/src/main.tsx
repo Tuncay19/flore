@@ -8,6 +8,7 @@ import { ToastProvider } from "./toast";
 import "./styles.css";
 import "./reference-theme.css";
 import "./dark.css";
+import "./storefront.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode><LanguageProvider><ToastProvider><AuthProvider><FavoritesProvider><App /></FavoritesProvider></AuthProvider></ToastProvider></LanguageProvider></StrictMode>,

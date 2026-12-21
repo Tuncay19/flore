@@ -129,7 +129,7 @@ body { background-image: linear-gradient(rgba(243,248,237,.83), rgba(243,248,237
 .value-strip article b { color: var(--ink); font-size: 15px; }
 .value-strip article span { color: var(--muted); opacity: 1; font-size: 14px; letter-spacing: normal; margin-top: 0; }
 
-.home-grid, .spotlight, .gallery-preview { background: transparent; color: var(--ink); }
+.home-grid, .spotlight{ background: transparent; color: var(--ink); }
 .home-grid { padding-top: clamp(85px, 10vw, 135px); }
 .steps article { border-color: var(--line); border-radius: 12px; background: var(--card); box-shadow: 0 8px 26px rgba(70,45,50,.05); padding: 18px; }
 .steps article>b { color: var(--wine); }
@@ -145,9 +145,6 @@ body { background-image: linear-gradient(rgba(243,248,237,.83), rgba(243,248,237
   .steps h3 { margin: 0; font-size: 28px; }
   .steps p { grid-column: 2; }
 }
-.editorial-split { border-radius: 18px; overflow: hidden; background: var(--blush); }
-.editorial-copy { background: var(--blush); }
-.editorial-split>img { min-height: 370px; }
 .assistant-banner { border-radius: 18px; background: #6d3b4e; }
 .assistant-banner :is(.eyebrow, h2, h2 em), .assistant-banner p:not(.eyebrow) { color: #fff3f1; }
 .assistant-banner .round-cta { background: var(--paper); color: var(--wine); }
@@ -163,8 +160,8 @@ body { background-image: linear-gradient(rgba(243,248,237,.83), rgba(243,248,237
 .search { border: 1px solid var(--line); border-radius: 999px; padding: 0 15px; background: var(--card); color: var(--wine); }
 .search:focus-within { outline: 2px solid var(--wine); outline-offset: 2px; }
 .search input { min-height: 42px; min-width: 0; background: transparent; color: var(--ink); }
-.mood-row button, .filter-row button { border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); }
-.mood-row button.selected, .mood-row button:hover, .filter-row button.selected, .filter-row button:hover { border-color: var(--wine-solid); background: var(--wine-solid); color: white; }
+.mood-row button{ border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--muted); }
+.mood-row button.selected, .mood-row button:hover{ border-color: var(--wine-solid); background: var(--wine-solid); color: white; }
 .catalog-layout { grid-template-columns: minmax(0,1fr) 240px; align-items: start; }
 .product-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: clamp(15px, 2vw, 26px); }
 .flower-card { overflow: hidden; border: 1px solid rgba(155,83,106,.1); border-radius: 15px; background: var(--card); box-shadow: 0 9px 25px rgba(70,45,50,.055); transition: transform .25s, box-shadow .25s; }
@@ -204,15 +201,14 @@ html[data-theme="dark"] .reference-hero:after { background: radial-gradient(circ
 html[data-theme="dark"] .reference-hero .eyebrow, html[data-theme="dark"] .reference-hero .quiet-button { background: rgba(42,31,37,.8); }
 html[data-theme="dark"] .reference-hero .hero-copy:before { background: radial-gradient(ellipse at center, rgba(24,19,23,.9) 0%, rgba(24,19,23,.72) 46%, rgba(24,19,23,0) 78%); }
 html[data-theme="dark"] .catalog-head:before { background: radial-gradient(ellipse at center, rgba(24,19,23,.94) 0%, rgba(24,19,23,.76) 52%, rgba(24,19,23,0) 82%); }
-html[data-theme="dark"] .value-strip article, html[data-theme="dark"] .steps article, html[data-theme="dark"] .flower-card, html[data-theme="dark"] .catalog-note, html[data-theme="dark"] .search, html[data-theme="dark"] .account-shortcuts button, html[data-theme="dark"] .lightbox-card, html[data-theme="dark"] .calculator-card, html[data-theme="dark"] .people-grid form, html[data-theme="dark"] .decor-inquiry { background: var(--card); }
-html[data-theme="dark"] .editorial-split, html[data-theme="dark"] .editorial-copy, html[data-theme="dark"] .decor-inquiry { background-color: var(--blush); }
+html[data-theme="dark"] .value-strip article, html[data-theme="dark"] .steps article, html[data-theme="dark"] .flower-card, html[data-theme="dark"] .catalog-note, html[data-theme="dark"] .search, html[data-theme="dark"] .account-shortcuts button, html[data-theme="dark"] .calculator-card, html[data-theme="dark"] .people-grid form{ background: var(--card); }
 html[data-theme="dark"] .site-header { background: var(--header); }
 html[data-theme="dark"] .account-page { background: linear-gradient(130deg, #1a1418, #281c22 62%, #1d171b); }
 html[data-theme="dark"] .delivery-page { background: transparent; }
 html[data-theme="dark"] .delivery-art, html[data-theme="dark"] .service-cta, html[data-theme="dark"] .subscription-panel, html[data-theme="dark"] .assistant-banner { background: #402b34; }
 html[data-theme="dark"] .delivery-rules, html[data-theme="dark"] .service-ledger, html[data-theme="dark"] .order-list, html[data-theme="dark"] .people-list { border-color: var(--line); }
 html[data-theme="dark"] .delivery-rules article, html[data-theme="dark"] .service-ledger article, html[data-theme="dark"] .order-list article, html[data-theme="dark"] .people-list article { border-color: var(--line); }
-html[data-theme="dark"] .calculator-card input, html[data-theme="dark"] .calculator-card select, html[data-theme="dark"] .decor-inquiry input, html[data-theme="dark"] .decor-inquiry textarea, html[data-theme="dark"] .decor-inquiry select, html[data-theme="dark"] .people-grid input, html[data-theme="dark"] .checkout-fields input, html[data-theme="dark"] .checkout-fields select, html[data-theme="dark"] .checkout-fields textarea { background: #171216; color: var(--ink); border-color: var(--line); }
+html[data-theme="dark"] .calculator-card input, html[data-theme="dark"] .calculator-card select, html[data-theme="dark"] .people-grid input, html[data-theme="dark"] .checkout-fields input, html[data-theme="dark"] .checkout-fields select, html[data-theme="dark"] .checkout-fields textarea { background: #171216; color: var(--ink); border-color: var(--line); }
 html[data-theme="dark"] .service-cta :is(h2,p), html[data-theme="dark"] .assistant-banner :is(h2,p), html[data-theme="dark"] .subscription-panel :is(h2,p), html[data-theme="dark"] footer :is(p,button,small,.footer-brand) { color: #fff1f0; }
 html[data-theme="dark"] .service-cta .eyebrow, html[data-theme="dark"] footer .footer-label { color: #e8a6b4; }
 html[data-theme="dark"] .drawer, html[data-theme="dark"] .cart-drawer { background: var(--paper); color: var(--ink); }

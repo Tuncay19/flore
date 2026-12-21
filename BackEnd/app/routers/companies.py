@@ -40,7 +40,7 @@ DOC_TYPES = {
 
 def save_document(data_url: str) -> str:
     """data URL-i yoxlayıb diskə yazır, fayl adını qaytarır."""
-    m = re.match(r"^data:([\w/+.-]+);base64,(.+)$", data_url, re.S)
+    m = re.match(r"^data:([\w/+.-]+);base64,(.+)$", data_url, re.DOTALL)
     if not m or m.group(1) not in DOC_TYPES:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Sənəd PDF, JPG və ya PNG olmalıdır")
     ext, magic = DOC_TYPES[m.group(1)]
@@ -60,7 +60,7 @@ def save_document(data_url: str) -> str:
 
 def save_product_image(data_url: str) -> str:
     """Məhsul şəklini (data URL) diskə yazır, saytda açılan ünvanı qaytarır."""
-    m = re.match(r"^data:([\w/+.-]+);base64,(.+)$", data_url, re.S)
+    m = re.match(r"^data:([\w/+.-]+);base64,(.+)$", data_url, re.DOTALL)
     if not m or m.group(1) not in IMG_TYPES:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Şəkil JPG, PNG və ya WEBP olmalıdır")
     ext, magic = IMG_TYPES[m.group(1)]
@@ -122,6 +122,7 @@ def delete_company_account(db: Session, company: models.Company) -> None:
         db.execute(delete(models.Favorite).where(models.Favorite.user_id == user.id))
         db.execute(delete(models.CartItem).where(models.CartItem.user_id == user.id))
         db.execute(delete(models.LoyaltyEvent).where(models.LoyaltyEvent.user_id == user.id))
+        db.execute(delete(models.PasswordReset).where(models.PasswordReset.user_id == user.id))
         db.delete(user)
     db.flush()
 
@@ -294,6 +295,11 @@ def _company_order_out(order: models.Order, company: models.Company) -> schemas.
         receiver_name=order.receiver_name,
         receiver_phone=order.receiver_phone,
         payment_method=order.payment_method,
+        delivery_date=order.delivery_date,
+        delivery_slot=order.delivery_slot,
+        note=order.note if len(mine) == len(order.items) else None,
+        card_style=order.card_style if len(mine) == len(order.items) else None,
+        bouquet=order.bouquet if len(mine) == len(order.items) else None,
         items=[schemas.OrderItemOut.model_validate(i, from_attributes=True) for i in mine],
         my_total=round(sum(i.unit_price * i.quantity for i in mine), 2),
         # Sifarişdə başqa məhsullar da varsa (saytın gülləri, başqa şirkət), statusu admin idarə edir
@@ -312,7 +318,7 @@ def my_company_orders(
     stmt = (
         select(models.Order)
         .where(models.Order.items.any(models.OrderItem.company_id == company.id))
-        .options(selectinload(models.Order.items))
+        .options(selectinload(models.Order.items), selectinload(models.Order.bouquet))
         .order_by(models.Order.id.desc())
         .limit(limit)
     )
@@ -370,7 +376,7 @@ def update_company_order(
 ):
     """Şirkət yalnız TAMAMİLƏ öz məhsullarından ibarət sifarişin statusunu dəyişə bilər."""
     order = db.scalar(
-        select(models.Order).options(selectinload(models.Order.items)).where(models.Order.id == order_id)
+        select(models.Order).options(selectinload(models.Order.items), selectinload(models.Order.bouquet)).where(models.Order.id == order_id)
     )
     if order is None or not any(i.company_id == company.id for i in order.items):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sifariş tapılmadı")

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-
 STYLE_TONES = {
     "Romantik": "yumşaq, qatlı və zərif keçidli",
     "Minimal": "nəfəsli, azsaylı fokuslarla təmiz",

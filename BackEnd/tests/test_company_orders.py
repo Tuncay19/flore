@@ -23,11 +23,11 @@ class CompanyOrdersTest(unittest.TestCase):
         seed_loyalty_tiers(self.db)
 
     def registration(self, **changes):
-        values = dict(
-            company_name="  Çiçək evi  ", email=" Shop@example.com ", phone="000000",
-            address="Bakı 12", sector="flowers", password="test-only-password",
-            document_name="test.pdf", document_data="data:application/pdf;base64,JVBERi0xLjQK",
-        )
+        values = {
+            "company_name": "  Çiçək evi  ", "email": " Shop@example.com ", "phone": "000000",
+            "address": "Bakı 12", "sector": "flowers", "password": "test-only-password",
+            "document_name": "test.pdf", "document_data": "data:application/pdf;base64,JVBERi0xLjQK",
+        }
         return schemas.CompanyRegisterIn(**{**values, **changes})
 
     def test_registration_pending_and_duplicate(self):
@@ -46,9 +46,8 @@ class CompanyOrdersTest(unittest.TestCase):
         for fields in ({"company_name": "   "}, {"password": "ş" * 40}):
             with self.assertRaises(ValidationError):
                 self.registration(**fields)
-        with patch.object(companies, "save_document", side_effect=OSError):
-            with self.assertRaises(HTTPException) as failure:
-                companies.register_company(self.registration(), self.db)
+        with patch.object(companies, "save_document", side_effect=OSError), self.assertRaises(HTTPException) as failure:
+            companies.register_company(self.registration(), self.db)
         self.assertEqual(failure.exception.status_code, 503)
         self.assertIsNone(self.db.scalar(select(models.User)))
 
@@ -73,7 +72,7 @@ class CompanyOrdersTest(unittest.TestCase):
             data = schemas.OrderIn(
                 customer_name="Müştəri", phone="000000", address="Bakı 12",
                 receiver_name="Alıcı", receiver_phone="000000",
-                items=[dict(product_id=p.id, quantity=2) for p in products],
+                items=[{"product_id": p.id, "quantity": 2} for p in products],
             )
             return orders.create_order(data, user, db).id
 

@@ -58,13 +58,14 @@ export async function api<T>(
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     });
   } catch {
-    throw new ApiError("", 0);
+    throw new ApiError("Serverlə əlaqə qurulmadı. Bağlantını yoxlayıb yenidən cəhd edin.", 0);
   }
 
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const detail = data && typeof data.detail === "string" ? data.detail : "";
-    throw new ApiError(detail, res.status);
+    const fallback = res.status === 422 ? "Məlumatların formatını yoxlayın." : "Sorğu tamamlanmadı. Yenidən cəhd edin.";
+    throw new ApiError(detail || fallback, res.status);
   }
   return data as T;
 }

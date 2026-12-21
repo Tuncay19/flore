@@ -24,7 +24,7 @@ const PLACEHOLDER =
   );
 
 // Şirkət şəkli backend-də "/uploads/..." kimi saxlanılır; brauzerdə API ünvanı ilə açılır
-function imageUrl(path: string | null): string {
+export function imageUrl(path: string | null | undefined): string {
   if (!path) return PLACEHOLDER;
   return path.startsWith("/uploads/") ? `${API}${path}` : path;
 }
@@ -61,7 +61,10 @@ export async function refreshStores(force = false) {
   if (!force && Date.now() - lastTry < 5000) return;
   lastTry = Date.now();
   try {
-    const list = await api<StoreProduct[]>("/catalog/products");
+    const products = await api<StoreProduct[]>("/catalog/products");
+    // Köhnə API ilə işləyən müştərilərdə də yalnız məlum sınaq məhsulunu gizlət.
+    const list = products.filter(p => !(p.name.trim().toLowerCase() === "qirmizi gul buketi"
+      && p.description?.trim() === "kjuhygt" && p.price === 25));
     state = {
       names: new Map<number, string>(list.map((p) => [p.id, p.store_name] as [number, string])),
       // Saytın öz gülləri (data.ts) təkrar göstərilməsin; yalnız şirkət məhsulları əlavə olunur

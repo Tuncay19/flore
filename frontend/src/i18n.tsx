@@ -27,7 +27,7 @@ const LangCtx = createContext<LangState | null>(null);
 
 function initialLang(): Lang {
   try {
-    const saved = localStorage.getItem("lang");
+    const saved = localStorage.getItem("flore-locale") ?? localStorage.getItem("lang");
     if (saved === "az" || saved === "ru" || saved === "en") return saved;
   } catch {
     /* localStorage bağlıdırsa, standart dil */
@@ -42,6 +42,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setLangState(l);
     try {
       localStorage.setItem("lang", l);
+      localStorage.setItem("flore-locale", l);
     } catch {
       /* ignore */
     }

@@ -16,6 +16,7 @@ def _build_cart(db: Session, user: models.User) -> schemas.CartOut:
     rows = db.execute(
         select(models.CartItem, models.Product)
         .join(models.Product, models.Product.id == models.CartItem.product_id)
+        .where(models.Product.is_listed.is_(True))
         .where(models.CartItem.user_id == user.id)
         .order_by(models.CartItem.id)
     ).all()
@@ -88,7 +89,7 @@ def add_item(
     db: Session = Depends(get_db),
 ):
     """Gülü səbətə əlavə edir. Eyni gül + eyni rəng artıq səbətdədirsə miqdarı artırır."""
-    if db.get(models.Product, data.product_id) is None:
+    if not db.scalar(select(models.Product.is_listed).where(models.Product.id == data.product_id)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Gül tapılmadı")
 
     _add(db, user.id, data.product_id, data.selected_color, data.quantity)
@@ -108,7 +109,7 @@ def merge_cart(
     """
     existing = set(
         db.scalars(
-            select(models.Product.id).where(models.Product.id.in_({i.product_id for i in data.items}))
+            select(models.Product.id).where(models.Product.is_listed.is_(True), models.Product.id.in_({i.product_id for i in data.items}))
         ).all()
     )
     for item in data.items:

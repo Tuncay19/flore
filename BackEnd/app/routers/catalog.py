@@ -14,7 +14,7 @@ def company_products(db: Session = Depends(get_db)):
     rows = db.execute(
         select(models.Product, models.Company.name)
         .join(models.Company, models.Company.id == models.Product.company_id)
-        .where(models.Company.status == "approved")
+        .where(models.Company.status == "approved", models.Product.is_listed.is_(True))
         .order_by(models.Product.id)
     ).all()
     return [

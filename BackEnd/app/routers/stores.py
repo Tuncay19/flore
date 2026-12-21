@@ -54,7 +54,7 @@ def _rows(db: Session):
 @router.get("/products", response_model=list[StoreProductOut])
 def catalog_products(db: Session = Depends(get_db)):
     """Saytın öz məhsulları (Ağ çiçəyim) və təsdiqlənmiş şirkətlərin məhsulları, mağaza adı ilə."""
-    return [_out(p, c) for p, c in _rows(db) if c is None or c.status == "approved"]
+    return [_out(p, c) for p, c in _rows(db) if p.is_listed and (c is None or c.status == "approved")]
 
 
 @admin_router.get("/products", response_model=list[StoreProductOut])

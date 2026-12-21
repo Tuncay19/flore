@@ -1,10 +1,18 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
-from datetime import date, datetime, timezone
-
-from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    true,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -22,9 +30,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     country_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
-    birth_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    address: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    loyalty_level: Mapped[str] = mapped_column(String(20), default="silver")
+    session_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     # Yalnız Google ilə daxil olanların parolu olmur
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     google_id: Mapped[str | None] = mapped_column(
@@ -40,6 +46,25 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
 
+class PasswordReset(Base):
+    __tablename__ = "password_resets"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    digest: Mapped[str] = mapped_column(String(64))
+    expires_at: Mapped[int] = mapped_column(Integer)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ContactMessage(Base):
+    __tablename__ = "contact_messages"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(100))
+    phone: Mapped[str] = mapped_column(String(30))
+    message: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
+
+
 class Product(Base):
     __tablename__ = "products"
 
@@ -50,6 +75,7 @@ class Product(Base):
     category: Mapped[str] = mapped_column(String(50), index=True)
     image_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     stock: Mapped[int] = mapped_column(default=0)
+    is_listed: Mapped[bool] = mapped_column(Boolean, server_default=true())
     company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id"), nullable=True, index=True)
 
 
@@ -103,6 +129,7 @@ class Order(Base):
     status: Mapped[str] = mapped_column(String(20), default="request")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)
 
+    bouquet: Mapped["BouquetPlan | None"] = relationship(viewonly=True)
     items: Mapped[list["OrderItem"]] = relationship(
         back_populates="order", cascade="all, delete-orphan"
     )
@@ -230,20 +257,3 @@ class Company(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
     user: Mapped["User"] = relationship()
-
-
-class DecorInquiry(Base):
-    __tablename__ = "decor_inquiries"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    full_name: Mapped[str] = mapped_column(String(100))
-    phone: Mapped[str] = mapped_column(String(30))
-    event_type: Mapped[str] = mapped_column(String(80))
-    event_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    venue: Mapped[str | None] = mapped_column(String(200), nullable=True)
-    budget: Mapped[str | None] = mapped_column(String(60), nullable=True)
-    decor_type: Mapped[str | None] = mapped_column(String(120), nullable=True)
-    note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    image_keys: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(String(20), default="new")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now)

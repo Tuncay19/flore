@@ -1,10 +1,11 @@
 import os
 
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
+
 from .models import LoyaltyTier, Product, User
 from .pricing import CATALOG
-from .security import hash_password
+from .security import hash_password, verify_password
 
 IMAGE_EXTENSIONS = {
     "qizilgul": "webp", "lale": "jpeg", "pion": "jpeg", "eustoma": "jpeg",
@@ -66,6 +67,9 @@ def seed_admin(db: Session) -> None:
     if user is None:
         db.add(User(full_name="Admin", email=email, password_hash=hash_password(password), is_admin=True, role="admin"))
     elif not (user.is_admin and user.role == "admin"):
+        # Təkcə e-poçt ünvanının uyğunluğu mövcud hesabı admin etməməlidir.
+        if user.role == "company" or not user.password_hash or not verify_password(password, user.password_hash):
+            return
         user.is_admin = True
         user.role = "admin"
     db.commit()

@@ -1890,7 +1890,9 @@
   .dash-scope .user-identity { max-width: 420px; padding: 11px 7px; border-bottom: 0; }
   .dash-scope .user-nav { display: flex; gap: 6px; overflow-x: auto; margin-top: 9px; padding: 0 0 5px; scrollbar-width: thin; }
   .dash-scope .user-sidebar .user-nav button { flex: 0 0 auto; width: max-content; min-height: 39px; padding: 0 11px; }
-  .dash-scope .user-sidebar-bottom { display: none; }
+  .dash-scope .user-sidebar-bottom { margin-top: 4px; display: flex; justify-content: flex-end; }
+  .dash-scope .user-sidebar-tier { display: none; }
+  .dash-scope .user-sidebar .user-logout { width: auto; min-height: 42px; }
   .dash-scope .user-content { max-width: 100%; padding: 26px 24px 50px; }
 }
 @media (max-width: 650px) {

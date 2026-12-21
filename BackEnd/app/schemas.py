@@ -1,7 +1,14 @@
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    EmailStr,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 # Bazada vaxt UTC saxlanılır, amma SQLite saat qurşağını itirir. "Z"/+00:00 olmasa brauzer
 # onu yerli vaxt sayır və Bakıda 4 saat geri göstərir.
@@ -10,18 +17,43 @@ UtcDatetime = Annotated[
 ]
 
 
+def baku_today() -> date:
+    return datetime.now(timezone(timedelta(hours=4))).date()
+
+
+def validate_birth_date(value: date) -> date:
+    if value > baku_today():
+        raise ValueError("Doğum tarixi gələcəkdə ola bilməz.")
+    return value
+
+
+def check_password_size(value: str) -> str:
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("Şifrə 72 baytdan uzun ola bilməz.")
+    return value
+
+
+BirthDate = Annotated[date, AfterValidator(validate_birth_date)]
+Password = Annotated[str, AfterValidator(check_password_size)]
+
+
 class RegisterIn(BaseModel):
+    @field_validator("full_name", "phone", mode="before")
+    @classmethod
+    def trim_fields(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
     full_name: str = Field(min_length=2, max_length=100)
     email: EmailStr
     phone: str | None = Field(default=None, max_length=30)
     country_code: str | None = Field(default=None, max_length=8)
-    birth_date: date | None = None
-    password: str = Field(min_length=8, max_length=72)
+    birth_date: BirthDate | None = None
+    password: Password = Field(min_length=8, max_length=72)
 
 
 class LoginIn(BaseModel):
     email: EmailStr
-    password: str
+    password: Password
 
 
 class GoogleLoginIn(BaseModel):
@@ -51,19 +83,12 @@ class UserOut(BaseModel):
 
 
 class ProfileUpdate(BaseModel):
-    """Şəxsi kabinetdə dəyişdirilə bilən sahələr. Göndərilməyən sahələrə toxunulmur."""
+    model_config = {"str_strip_whitespace": True}
 
     full_name: str | None = Field(default=None, min_length=2, max_length=100)
     phone: str | None = Field(default=None, max_length=30)
     address: str | None = Field(default=None, max_length=255)
-    birth_date: date | None = None
-
-
-class ProfileUpdate(BaseModel):
-    full_name: str | None = Field(default=None, min_length=2, max_length=100)
-    phone: str | None = Field(default=None, max_length=30)
-    address: str | None = Field(default=None, max_length=255)
-    birth_date: date | None = None
+    birth_date: BirthDate | None = None
 
 
 class TokenOut(BaseModel):
@@ -96,6 +121,7 @@ class OrderItemIn(BaseModel):
 
 
 class OrderIn(BaseModel):
+    model_config = {"str_strip_whitespace": True}
     customer_name: str = Field(min_length=2, max_length=100)
     phone: str = Field(min_length=5, max_length=30)
     address: str = Field(min_length=3, max_length=255)
@@ -192,10 +218,20 @@ class OrderRequestIn(QuoteIn):
     recipient_name: str = Field(min_length=2, max_length=100)
     address: str = Field(min_length=5, max_length=255)
     delivery_date: str | None = Field(default=None, max_length=10)
-    delivery_slot: str | None = Field(default=None, max_length=40)
+    delivery_slot: Literal["10:00–13:00", "13:00–16:00", "16:00–19:00"] | None = None
     note: str | None = Field(default=None, max_length=180)
     card_style: Literal["rose", "ivory", "night"] | None = None
     bouquet_plan_id: str | None = Field(default=None, min_length=36, max_length=36)
+
+    @field_validator("delivery_date")
+    @classmethod
+    def validate_delivery_date(cls, value: str | None):
+        if value is None:
+            return None
+        when = date.fromisoformat(value)
+        if when.isoformat() != value or when < baku_today():
+            raise ValueError("Çatdırılma tarixi etibarsızdır.")
+        return value
 
 
 class OrderRequestOut(BaseModel):
@@ -225,7 +261,7 @@ class BouquetItemIn(BaseModel):
 
 
 class BouquetPlanIn(BaseModel):
-    items: list[BouquetItemIn] = Field(min_length=1, max_length=15)
+    items: list[BouquetItemIn] = Field(min_length=1, max_length=50)
     style: BouquetStyle = "Romantik"
     shape: BouquetShape = "Dairəvi"
     wrapping: BouquetWrapping = "Premium mat kağız"
@@ -247,23 +283,14 @@ class BouquetPlanOut(BaseModel):
     color_tone: str | None
     ribbon_color: str | None
     latest_instruction: str | None
-    preview_url: str | None
-    provider_status: str
     created_at: UtcDatetime
     updated_at: UtcDatetime
-
-
-class BouquetPreviewOut(BaseModel):
-    provider_status: str
-    preview_url: str | None
-    message: str
 
 
 class BouquetPlanVersionOut(BaseModel):
     id: int
     reason: str
     created_at: UtcDatetime
-    preview_url: str | None
     style: BouquetStyle
     shape: BouquetShape
     wrapping: BouquetWrapping
@@ -287,6 +314,7 @@ class LoyaltyOut(BaseModel):
 
 
 class RecipientIn(BaseModel):
+    model_config = {"str_strip_whitespace": True}
     name: str = Field(min_length=2, max_length=100)
     phone: str | None = Field(default=None, max_length=30)
     address: str | None = Field(default=None, max_length=300)
@@ -300,6 +328,7 @@ class RecipientOut(RecipientIn):
 
 
 class OccasionIn(BaseModel):
+    model_config = {"str_strip_whitespace": True}
     title: str = Field(min_length=2, max_length=100)
     recipient_name: str = Field(min_length=2, max_length=100)
     event_date: datetime
@@ -309,25 +338,6 @@ class OccasionIn(BaseModel):
 
 class OccasionOut(OccasionIn):
     id: int
-    created_at: UtcDatetime
-    model_config = {"from_attributes": True}
-
-
-class DecorInquiryIn(BaseModel):
-    full_name: str = Field(min_length=2, max_length=100)
-    phone: str = Field(min_length=5, max_length=30)
-    event_type: str = Field(min_length=2, max_length=80)
-    event_date: str | None = Field(default=None, max_length=10)
-    venue: str | None = Field(default=None, max_length=200)
-    budget: str | None = Field(default=None, max_length=60)
-    decor_type: str | None = Field(default=None, max_length=120)
-    note: str | None = Field(default=None, max_length=800)
-    image_keys: list[str] = Field(default_factory=list, max_length=12)
-
-
-class DecorInquiryOut(BaseModel):
-    id: int
-    status: str
     created_at: UtcDatetime
     model_config = {"from_attributes": True}
 
@@ -375,7 +385,7 @@ class CartOut(BaseModel):
     total: float
 
 
-SECTORS = Literal["flowers", "gifts", "decor", "other"]
+SECTORS = Literal["flowers", "gifts", "other"]
 
 
 class CompanyRegisterIn(BaseModel):
@@ -384,19 +394,12 @@ class CompanyRegisterIn(BaseModel):
     def trim_fields(cls, value):
         return value.strip() if isinstance(value, str) else value
 
-    @field_validator("password")
-    @classmethod
-    def check_password_size(cls, value: str) -> str:
-        if len(value.encode("utf-8")) > 72:
-            raise ValueError("Şifrə 72 baytdan uzun ola bilməz.")
-        return value
-
     company_name: str = Field(min_length=2, max_length=100)
     email: EmailStr
     phone: str = Field(min_length=5, max_length=30)
     address: str = Field(min_length=3, max_length=255)
     sector: SECTORS
-    password: str = Field(min_length=8, max_length=72)
+    password: Password = Field(min_length=8, max_length=72)
     document_name: str = Field(min_length=1, max_length=150)
     document_data: str = Field(min_length=20, max_length=5_000_000)
 
@@ -419,6 +422,7 @@ class CompanyStatusIn(BaseModel):
 
 
 class CompanyProductIn(BaseModel):
+    model_config = {"str_strip_whitespace": True}
     name: str = Field(min_length=1, max_length=150)
     price: float = Field(gt=0, le=100000)
     description: str = Field(default="", max_length=2000)
@@ -461,7 +465,26 @@ class AdminUserOut(BaseModel):
     created_at: UtcDatetime
 
 
-class AdminOrderOut(BaseModel):
+class FloristPlan(BaseModel):
+    model_config = {"from_attributes": True}
+
+    style: str
+    shape: str
+    wrapping: str
+    color_tone: str | None
+    ribbon_color: str | None
+    latest_instruction: str | None
+
+
+class PreparationDetails(BaseModel):
+    delivery_date: str | None = None
+    delivery_slot: str | None = None
+    note: str | None = None
+    card_style: str | None = None
+    bouquet: FloristPlan | None = None
+
+
+class AdminOrderOut(PreparationDetails):
     id: int
     customer_name: str
     phone: str
@@ -480,7 +503,7 @@ class CompanyOrderStatusIn(BaseModel):
     status: Literal["preparing", "delivering", "delivered"]
 
 
-class CompanyOrderOut(BaseModel):
+class CompanyOrderOut(PreparationDetails):
     id: int
     created_at: UtcDatetime
     status: str

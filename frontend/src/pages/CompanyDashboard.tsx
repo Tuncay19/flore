@@ -1,3 +1,5 @@
+import PreparationDetails, { type Preparation } from "./PreparationDetails";
+import { usePanelTab } from "./usePanelTab";
 import { usePanelOrders } from "./usePanelOrders";
 import { useEffect, useState } from "react";
 import {
@@ -15,7 +17,7 @@ import {
 import { useAuth } from "../Auth";
 import { api, ApiError } from "../api";
 import { errorMessage, useLang } from "../i18n";
-import { refreshCatalog, imageUrl } from "../catalog";
+import { refreshStores, imageUrl } from "../stores";
 
 type Product = {
   id: number;
@@ -25,9 +27,10 @@ type Product = {
   image: string;
 };
 
-type Tab = "overview" | "products" | "orders";
+const panelTabs = ["overview", "products", "orders"] as const;
+type Tab = typeof panelTabs[number];
 
-type CompanyOrder = {
+type CompanyOrder = Preparation & {
   id: number;
   created_at: string;
   status: string;
@@ -91,7 +94,7 @@ const fromServer = (p: ServerProduct): Product => ({
 });
 
 export default function CompanyDashboard() {
-  const [activeTab, setActiveTab] = useState<Tab>("overview");
+  const [activeTab, setActiveTab] = usePanelTab<Tab>(panelTabs, "overview");
   const { user, token, logout } = useAuth();
   const { t } = useLang();
 
@@ -194,7 +197,7 @@ export default function CompanyDashboard() {
       }
 
       resetForm();
-      refreshCatalog(true); // mağaza səhifəsində dərhal görünsün
+      refreshStores(true); // mağaza səhifəsində dərhal görünsün
     } catch (err) {
       fail(err);
     }
@@ -221,7 +224,7 @@ export default function CompanyDashboard() {
       setProducts((previous) =>
         previous.filter((product) => product.id !== id)
       );
-      refreshCatalog(true); // mağazadan da çıxsın
+      refreshStores(true); // mağazadan da çıxsın
     } catch (err) {
       fail(err);
     }
@@ -497,6 +500,7 @@ export default function CompanyDashboard() {
                 <ul>{order.items.map((item, index) => <li key={`${item.name}-${index}`}><span>{item.quantity}× {item.name}</span><b>{(item.unit_price * item.quantity).toFixed(2)} AZN</b></li>)}</ul>
                 <p className="dashboard-order-meta">{new Date(order.created_at).toLocaleString("az-AZ", { dateStyle: "short", timeStyle: "short" })} · {order.customer_name} · {order.address}</p>
                 <p className="dashboard-order-meta">Alıcı: {order.receiver_name} · {order.payment_method === "card" ? "Kartla ödəniş" : "Nağd ödəniş"}</p>
+                <PreparationDetails order={order}/>
                 <div className="dashboard-order-footer"><strong>Məhsullarınızın məbləği: {order.my_total.toFixed(2)} AZN</strong>
                   {order.can_update_status ? <label>Sifarişin vəziyyəti<select value={order.status} onChange={(event) => changeOrderStatus(order.id, event.target.value)}>{!companyStatuses.some((item) => item.id === order.status) && <option value={order.status} disabled>{statusLabels[order.status] ?? order.status}</option>}{companyStatuses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : <small>Bu sifarişin vəziyyətini admin yeniləyir.</small>}
                 </div>

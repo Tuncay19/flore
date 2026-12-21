@@ -175,7 +175,6 @@ export default function CompanyRegister({
               <option value="">Fəaliyyət sahəsini seçin</option>
               <option value="flowers">Gül mağazası</option>
               <option value="gifts">Hədiyyə mağazası</option>
-              <option value="decor">Dekorasiya</option>
               <option value="other">Digər</option>
             </select>
           </label>

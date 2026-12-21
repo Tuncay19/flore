@@ -18,7 +18,7 @@ def list_favorites(
     stmt = (
         select(models.Product)
         .join(models.Favorite, models.Favorite.product_id == models.Product.id)
-        .where(models.Favorite.user_id == user.id)
+        .where(models.Favorite.user_id == user.id, models.Product.is_listed.is_(True))
         .order_by(models.Favorite.created_at.desc(), models.Favorite.id.desc())
     )
     return db.scalars(stmt).all()
@@ -30,7 +30,7 @@ def add_favorite(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    if db.get(models.Product, product_id) is None:
+    if not db.scalar(select(models.Product.is_listed).where(models.Product.id == product_id)):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Məhsul tapılmadı")
 
     exists = db.scalar(

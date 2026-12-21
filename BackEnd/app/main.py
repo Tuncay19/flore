@@ -6,23 +6,34 @@ from time import monotonic
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
 from sqlalchemy import func, inspect, or_, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models, schemas
 from .bouquet import build_plan, refine_plan
 from .database import Base, SessionLocal, engine, get_db
 from .deps import get_current_user, get_optional_user
-from .pricing import CATALOG, CATALOG_BY_ID, LOYALTY_LEVELS, calculate_quote, loyalty_for, next_loyalty_level
 from .migrate import ensure_columns
-from .routers import admin, cart, catalog as catalog_router, companies, favorites, orders, stores
+from .pricing import (
+    CATALOG,
+    CATALOG_BY_ID,
+    LOYALTY_LEVELS,
+    calculate_quote,
+    loyalty_for,
+    next_loyalty_level,
+)
+from .routers import admin, cart, companies, favorites, orders, stores, support
+from .routers import catalog as catalog_router
 from .security import create_access_token, hash_password, verify_password
 from .seed import seed_admin, seed_loyalty_tiers, seed_products
+
 
 def _add_missing_columns() -> None:
     """Non-destructive SQLite/Postgres-friendly upgrade for existing local data.
@@ -81,13 +92,32 @@ with SessionLocal() as _db:
     companies.purge_rejected(_db)
 
 app = FastAPI(title="Florè API")
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(_request: Request, exc: RequestValidationError):
+    # Şifrələri, sənədləri və digər daxil edilmiş dəyərləri cavabda təkrarlama.
+    messages = {
+        "delivery_date": "Bu günə və ya sonrakı günlərə aid tarix seçin.",
+        "delivery_slot": "Mövcud vaxt aralıqlarından birini seçin.",
+        "birth_date": "Doğum tarixini düzgün daxil edin.",
+        "email": "Düzgün e-poçt ünvanı yazın.",
+        "phone": "Telefon nömrəsini düzgün formatda yazın.",
+        "password": "Şifrə ən azı 8 simvol, ən çoxu 72 bayt olmalıdır.",
+        "quantity": "Miqdarı yoxlayın.",
+    }
+    field = next((str(error["loc"][-1]) for error in exc.errors() if error.get("loc")), "")
+    return JSONResponse({"detail": messages.get(field, "Məlumatların formatını yoxlayın.")}, status_code=422)
+
+
+
 @app.middleware("http")
 async def catch_unhandled_errors(request, call_next):
     try:
         return await call_next(request)
     except Exception:
         logging.getLogger("uvicorn.error").exception("Xəta: %s %s", request.method, request.url.path)
-        return JSONResponse({"detail": "Serverdə xəta baş verdi. Backend terminalına baxın."}, status_code=500)
+        return JSONResponse({"detail": "Sorğu tamamlanmadı. Yenidən cəhd edin."}, status_code=500)
 
 app.add_middleware(
     CORSMiddleware,
@@ -105,6 +135,7 @@ app.add_middleware(
 
 # Latest upstream routes remain valid; the premium flow below extends rather
 # than replaces them.
+app.include_router(support.router)
 app.include_router(favorites.router)
 app.include_router(orders.router)
 app.include_router(cart.router)
@@ -219,6 +250,13 @@ def _get_bouquet_plan(plan_id: str, current_user: models.User | None, db: Sessio
     return plan
 
 
+def _editable_plan(plan_id: str, user: models.User | None, db: Session) -> models.BouquetPlan:
+    plan = _get_bouquet_plan(plan_id, user, db)
+    if plan.order_id is not None:
+        raise HTTPException(409, "Sifarişə bağlı buket planı dəyişdirilə bilməz.")
+    return plan
+
+
 def _completed_spend_minor(user_id: int, db: Session) -> int:
     return int(db.scalar(select(func.coalesce(func.sum(models.Order.subtotal_minor), 0)).where(
         models.Order.user_id == user_id, models.Order.status == "completed"
@@ -233,9 +271,9 @@ def _company_products(product_ids: list[int], db: Session) -> dict[int, tuple[st
     rows = db.scalars(
         select(models.Product)
         .join(models.Company, models.Company.id == models.Product.company_id)
-        .where(models.Product.id.in_(wanted), models.Company.status == "approved")
+        .where(models.Product.id.in_(wanted), models.Product.is_listed.is_(True), models.Company.status == "approved")
     ).all()
-    return {p.id: (p.name, int(round(p.price * 100))) for p in rows}
+    return {p.id: (p.name, round(p.price * 100)) for p in rows}
 
 
 def _quote(data: schemas.QuoteIn, user: models.User | None, db: Session) -> dict[str, object]:
@@ -278,20 +316,28 @@ def register(data: schemas.RegisterIn, db: Session = Depends(get_db)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Bu e-poçt artıq qeydiyyatdan keçib")
     user = models.User(full_name=data.full_name.strip(), email=email, phone=data.phone, country_code=data.country_code, birth_date=data.birth_date, password_hash=hash_password(data.password))
     db.add(user)
-    db.flush()
-    _loyalty_event(db, user.id, None, "SILVER", "Qeydiyyat")
-    db.commit()
+    try:
+        db.flush()
+        _loyalty_event(db, user.id, None, "SILVER", "Qeydiyyat")
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if db.scalar(select(models.User.id).where(models.User.email == email)):
+            raise HTTPException(409, "Bu e-poçt artıq qeydiyyatdan keçib") from exc
+        raise
     db.refresh(user)
-    return schemas.TokenOut(access_token=create_access_token(user.id), user=user)
+    return schemas.TokenOut(access_token=create_access_token(user.id, user.session_version), user=user)
 
 
 @app.post("/auth/login", response_model=schemas.TokenOut)
-def login(data: schemas.LoginIn, db: Session = Depends(get_db)):
+def login(data: schemas.LoginIn, request: Request, db: Session = Depends(get_db)):
+    host = request.client.host if request.client else ""
+    support.rate_limit("login", f"{host}:{data.email.lower()}", 25)
     user = db.scalar(select(models.User).where(models.User.email == data.email.lower()))
     if not user or not user.password_hash or not verify_password(data.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-poçt və ya parol yanlışdır")
     _ensure_can_login(db, user)
-    return schemas.TokenOut(access_token=create_access_token(user.id), user=user)
+    return schemas.TokenOut(access_token=create_access_token(user.id, user.session_version), user=user)
 
 
 @app.post("/auth/google", response_model=schemas.TokenOut)
@@ -303,23 +349,26 @@ def google_login(data: schemas.GoogleLoginIn, db: Session = Depends(get_db)):
         info = google_id_token.verify_oauth2_token(data.credential, google_requests.Request(), client_id)
     except ValueError as error:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google tokeni yanlışdır") from error
-    if not info.get("email_verified"):
+    if not info.get("email_verified") or not info.get("email") or not info.get("sub"):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Google e-poçtu təsdiqlənməyib")
     google_id, email = info["sub"], info["email"].lower()
     user = db.scalar(select(models.User).where(models.User.google_id == google_id))
     if not user:
         user = db.scalar(select(models.User).where(models.User.email == email))
         if user:
+            if user.google_id and user.google_id != google_id:
+                raise HTTPException(409, "Bu e-poçt başqa Google hesabına bağlıdır.")
+            _ensure_can_login(db, user)
             user.google_id = google_id
         else:
             user = models.User(full_name=info.get("name") or email.split("@")[0], email=email, google_id=google_id)
             db.add(user)
-        db.flush()
-        _loyalty_event(db, user.id, None, "SILVER", "Google ilə qeydiyyat")
+            db.flush()
+            _loyalty_event(db, user.id, None, "SILVER", "Google ilə qeydiyyat")
         db.commit()
         db.refresh(user)
     _ensure_can_login(db, user)
-    return schemas.TokenOut(access_token=create_access_token(user.id), user=user)
+    return schemas.TokenOut(access_token=create_access_token(user.id, user.session_version), user=user)
 
 
 @app.get("/auth/me", response_model=schemas.UserOut)
@@ -330,7 +379,7 @@ def me(current_user: models.User = Depends(get_current_user)):
 @app.patch("/auth/me", response_model=schemas.UserOut)
 def update_me(data: schemas.ProfileUpdate, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
     for key, value in data.model_dump(exclude_unset=True).items():
-        if value is not None:
+        if value is not None or key == "birth_date":
             setattr(current_user, key, value.strip() if isinstance(value, str) else value)
     db.commit()
     db.refresh(current_user)
@@ -346,7 +395,7 @@ def list_products(
     sort: Literal["price_asc", "price_desc", "name"] | None = None,
     limit: int = Query(default=20, ge=1, le=100), offset: int = Query(default=0, ge=0), db: Session = Depends(get_db),
 ):
-    stmt = select(models.Product)
+    stmt = select(models.Product).where(models.Product.is_listed.is_(True))
     if q and q.strip():
         like = f"%{q.strip()}%"
         stmt = stmt.where(or_(models.Product.name.ilike(like), models.Product.description.ilike(like)))
@@ -436,7 +485,7 @@ def refine_bouquet_plan(
     db: Session = Depends(get_db),
 ):
     _check_bouquet_rate_limit(request)
-    saved = _get_bouquet_plan(plan_id, current_user, db)
+    saved = _editable_plan(plan_id, current_user, db)
     items = json.loads(saved.items_json)
     _record_bouquet_version(db, saved, "Düzəlişdən əvvəl")
     style, shape, wrapping, tone, ribbon, structured_plan = refine_plan(
@@ -457,7 +506,7 @@ def save_bouquet_plan(
     current_user: models.User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    saved = _get_bouquet_plan(plan_id, current_user, db)
+    saved = _editable_plan(plan_id, current_user, db)
     version = _record_bouquet_version(db, saved, "Əl ilə yadda saxlanılıb")
     db.commit()
     db.refresh(version)
@@ -483,7 +532,7 @@ def restore_bouquet_plan_version(
     current_user: models.User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    saved = _get_bouquet_plan(plan_id, current_user, db)
+    saved = _editable_plan(plan_id, current_user, db)
     version = db.get(models.BouquetPlanVersion, version_id)
     if not version or version.plan_id != saved.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Buket planının bu versiyası tapılmadı.")
@@ -537,6 +586,8 @@ def create_order_request(data: schemas.OrderRequestIn, current_user: models.User
         quoted_quantities = {item["product_id"]: item["quantity"] for item in quote["items"]}
         if plan_quantities != quoted_quantities:
             raise HTTPException(status.HTTP_409_CONFLICT, "Buket planındakı gül siyahısı səbətdəki seçimlə eyni deyil. Studiyada planı yeniləyin.")
+        if current_user and not bouquet_plan.user_id:
+            bouquet_plan.user_id = current_user.id
         bouquet_plan.order_id = order.id
         order.bouquet_plan_id = bouquet_plan.id
     sellers = dict(db.execute(
@@ -657,17 +708,6 @@ def delete_occasion(occasion_id: int, current_user: models.User = Depends(get_cu
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Tarix tapılmadı")
     db.delete(occasion)
     db.commit()
-
-
-# ----------------------- EVENT DECOR -------------------------
-
-@app.post("/decor-inquiries", response_model=schemas.DecorInquiryOut, status_code=201)
-def create_decor_inquiry(data: schemas.DecorInquiryIn, db: Session = Depends(get_db)):
-    inquiry = models.DecorInquiry(**data.model_dump(exclude={"image_keys"}), image_keys=json.dumps(data.image_keys, ensure_ascii=False))
-    db.add(inquiry)
-    db.commit()
-    db.refresh(inquiry)
-    return inquiry
 
 
 @app.get("/loyalty/levels")

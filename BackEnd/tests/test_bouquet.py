@@ -5,7 +5,6 @@ from sqlalchemy import create_engine, inspect, text
 from app.bouquet import build_plan, refine_plan
 from app.migrate import _retire_bouquet_image_columns
 
-
 ITEMS = [
     {"product_id": 3, "name": "Pion", "quantity": 4},
     {"product_id": 15, "name": "Gipsofila", "quantity": 2},

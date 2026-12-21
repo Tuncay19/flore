@@ -12,6 +12,7 @@ from sqlalchemy.engine import Engine
 # cədvəl -> [(sütun, SQL tipi və default)]
 NEW_COLUMNS: dict[str, list[tuple[str, str]]] = {
     "users": [
+        ("session_version", "INTEGER NOT NULL DEFAULT 0"),
         ("address", "VARCHAR(255)"),
         ("birth_date", "DATE"),
         ("loyalty_level", "VARCHAR(20) NOT NULL DEFAULT 'silver'"),
@@ -25,6 +26,7 @@ NEW_COLUMNS: dict[str, list[tuple[str, str]]] = {
         ("selected_color", "VARCHAR(20)"),
     ],
     "products": [
+        ("is_listed", "BOOLEAN NOT NULL DEFAULT TRUE"),
         ("company_id", "INTEGER REFERENCES companies(id)"),
     ],
 }
@@ -96,7 +98,11 @@ def _migrate_company_products(engine: Engine) -> None:
     "products" cədvəlindədir; köhnə sətirlər köçürülür və köhnə cədvəl silinir."""
     if not inspect(engine).has_table("company_products"):
         return
-    from .routers.companies import save_product_image  # gec import: dövri asılılıq olmasın
+    from fastapi import HTTPException
+
+    from .routers.companies import (
+        save_product_image,  # gec import: dövri asılılıq olmasın
+    )
 
     with engine.begin() as conn:
         rows = conn.execute(
@@ -110,7 +116,7 @@ def _migrate_company_products(engine: Engine) -> None:
             if image and image.startswith("data:"):
                 try:
                     path = save_product_image(image)
-                except Exception:
+                except (HTTPException, ValueError):
                     path = None  # şəkil pozulubsa məhsul şəkilsiz köçürülür
             conn.execute(
                 text(
@@ -162,3 +168,9 @@ def ensure_columns(engine: Engine) -> None:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
     _migrate_company_products(engine)  # products.company_id artıq əlavə olunub
     _record_order_sellers(engine)
+    # Karantinə yalnız məlum sınaq qeydi düşür. Sifariş tarixçəsi və satıcının qeydi qalır.
+    with engine.begin() as conn:
+        conn.execute(text(
+            "UPDATE products SET is_listed = FALSE WHERE is_listed = TRUE AND price = 25 "
+            "AND lower(trim(name)) = 'qirmizi gul buketi' AND trim(description) = 'kjuhygt'"
+        ))
