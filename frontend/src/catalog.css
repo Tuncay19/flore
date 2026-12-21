@@ -8,3 +8,9 @@
   color: var(--wine);
   opacity: 0.85;
 }
+
+/* Kataloqda səbət doludursa sifarişə keçid düyməsi */
+.catalog-checkout-float { position:fixed;z-index:19;right:clamp(18px,4vw,56px);bottom:25px;display:flex;align-items:center;gap:9px;border:0;background:var(--wine-dark);color:#fff;padding:14px 16px;box-shadow:0 16px 38px rgba(60,0,29,.28);font-size:12px;font-weight:800;cursor:pointer;transition:transform .25s,box-shadow .25s }
+.catalog-checkout-float:hover { transform:translateY(-3px);box-shadow:0 21px 44px rgba(60,0,29,.36) }
+.catalog-checkout-float b { padding:4px 7px;background:#f2cbd4;color:var(--wine);font-size:9px;letter-spacing:.04em }
+@media(max-width:700px){ .catalog-checkout-float { right:14px;bottom:15px;padding:12px } .catalog-checkout-float b { display:none } }
