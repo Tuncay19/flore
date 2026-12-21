@@ -1,8 +1,6 @@
 import json
 import logging
 import os
-from collections import defaultdict, deque
-from time import monotonic
 from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
@@ -12,11 +10,11 @@ from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from google.auth.transport import requests as google_requests
 from google.oauth2 import id_token as google_id_token
-from sqlalchemy import func, inspect, or_, select, text
+from sqlalchemy import inspect, or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import models, schemas
+from . import loyalty, models, order_flow, schemas
 from .bouquet import build_plan, refine_plan
 from .database import Base, SessionLocal, engine, get_db
 from .deps import get_current_user, get_optional_user
@@ -121,14 +119,14 @@ async def catch_unhandled_errors(request, call_next):
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
+    allow_origins=[url.strip() for url in os.getenv("CORS_ORIGINS", "").split(",") if url.strip()] or [
         "http://localhost:3000", "http://localhost:5173", "http://localhost:5174",
         "http://localhost:5175", "http://localhost:5176", "http://localhost:5177",
         "http://127.0.0.1:5173", "http://127.0.0.1:5174", "http://127.0.0.1:5175",
         "http://127.0.0.1:5176", "http://127.0.0.1:5177", "http://127.0.0.1:5500",
         "http://localhost:5500",
     ],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -148,31 +146,10 @@ app.include_router(admin.router)
 companies.PRODUCT_IMG_DIR.mkdir(parents=True, exist_ok=True)
 app.mount(companies.PRODUCT_IMG_URL, StaticFiles(directory=companies.PRODUCT_IMG_DIR), name="product-images")
 
-_assistant_requests: dict[str, deque[float]] = defaultdict(deque)
-_bouquet_requests: dict[str, deque[float]] = defaultdict(deque)
 
-
-def _check_assistant_rate_limit(request: Request) -> None:
-    address = request.client.host if request.client else "unknown"
-    bucket = _assistant_requests[address]
-    now = monotonic()
-    while bucket and now - bucket[0] > 60:
-        bucket.popleft()
-    if len(bucket) >= 12:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Çox sorğu göndərildi. Bir az sonra yenidən cəhd edin.")
-    bucket.append(now)
-
-
-def _check_bouquet_rate_limit(request: Request) -> None:
-    """Limit bouquet planning and refinement requests."""
-    address = request.client.host if request.client else "unknown"
-    bucket = _bouquet_requests[address]
-    now = monotonic()
-    while bucket and now - bucket[0] > 60:
-        bucket.popleft()
-    if len(bucket) >= 8:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Buket studiyası üçün çox sorğu göndərildi. Bir az sonra yenidən cəhd edin.")
-    bucket.append(now)
+def _limit_requests(request: Request, group: str, maximum: int) -> None:
+    host = request.client.host if request.client else "unknown"
+    support.rate_limit(group, host, maximum, seconds=60)
 
 
 def _normalise_bouquet_items(lines: list[schemas.BouquetItemIn], db: Session) -> list[dict[str, object]]:
@@ -257,12 +234,6 @@ def _editable_plan(plan_id: str, user: models.User | None, db: Session) -> model
     return plan
 
 
-def _completed_spend_minor(user_id: int, db: Session) -> int:
-    return int(db.scalar(select(func.coalesce(func.sum(models.Order.subtotal_minor), 0)).where(
-        models.Order.user_id == user_id, models.Order.status == "completed"
-    )) or 0)
-
-
 def _company_products(product_ids: list[int], db: Session) -> dict[int, tuple[str, int]]:
     """Təsdiqlənmiş şirkətlərin məhsulları: {id: (ad, qiymət qəpiklə)}. Saytın öz gülləri burada axtarılmır."""
     wanted = {pid for pid in product_ids if pid not in CATALOG_BY_ID}
@@ -281,7 +252,7 @@ def _quote(data: schemas.QuoteIn, user: models.User | None, db: Session) -> dict
         return calculate_quote(
             [(line.product_id, line.quantity) for line in data.items],
             data.delivery_zone,
-            spend_minor=_completed_spend_minor(user.id, db) if user else 0,
+            spend_minor=loyalty.completed_minor(db, user.id) if user else 0,
             registered=bool(user),
             extra_products=_company_products([line.product_id for line in data.items], db),
         )
@@ -310,7 +281,8 @@ def _ensure_can_login(db: Session, user: models.User) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Şirkət müraciəti rədd edilib")
 
 @app.post("/auth/register", response_model=schemas.TokenOut, status_code=201)
-def register(data: schemas.RegisterIn, db: Session = Depends(get_db)):
+def register(data: schemas.RegisterIn, request: Request, db: Session = Depends(get_db)):
+    _limit_requests(request, "register", 12)
     email = data.email.lower()
     if db.scalar(select(models.User).where(models.User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Bu e-poçt artıq qeydiyyatdan keçib")
@@ -427,7 +399,7 @@ def catalog():
 @app.post("/assistant/recommend", response_model=schemas.AssistantOut)
 def assistant_recommend(data: schemas.AssistantIn, request: Request):
     """Rule-based catalogue helper; no unconfigured external AI is claimed."""
-    _check_assistant_rate_limit(request)
+    _limit_requests(request, "assistant", 12)
     pool = sorted((item for item in CATALOG if not data.mood or data.mood in item.moods), key=lambda item: (item.price_minor, item.id))
     remaining = data.budget * 100
     items: list[dict[str, object]] = []
@@ -438,7 +410,7 @@ def assistant_recommend(data: schemas.AssistantIn, request: Request):
             remaining -= item.price_minor * quantity
         if len(items) == 3:
             break
-    return schemas.AssistantOut(provider_status="rule_based", disclaimer="Xarici AI provider hələ konfiqurasiya edilməyib; seçim yalnız təsdiqlənmiş kataloq qiymətləri ilə hesablanır.", total_minor=data.budget * 100 - remaining, items=items)
+    return schemas.AssistantOut(provider_status="rule_based", disclaimer="Təklif kataloq qiymətlərinə əsaslanır. Çatdırılma haqqı ayrıca hesablanır.", total_minor=data.budget * 100 - remaining, items=items)
 
 
 # ------------------------ BOUQUET PLANS -------------------------
@@ -450,7 +422,7 @@ def create_bouquet_plan(
     current_user: models.User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    _check_bouquet_rate_limit(request)
+    _limit_requests(request, "bouquet", 8)
     items = _normalise_bouquet_items(data.items, db)
     structured_plan = build_plan(items, data.style, data.shape, data.wrapping, data.color_tone, data.ribbon_color)
     plan = models.BouquetPlan(
@@ -484,7 +456,7 @@ def refine_bouquet_plan(
     current_user: models.User | None = Depends(get_optional_user),
     db: Session = Depends(get_db),
 ):
-    _check_bouquet_rate_limit(request)
+    _limit_requests(request, "bouquet", 8)
     saved = _editable_plan(plan_id, current_user, db)
     items = json.loads(saved.items_json)
     _record_bouquet_version(db, saved, "Düzəlişdən əvvəl")
@@ -563,8 +535,11 @@ def delivery_slots():
 
 
 @app.post("/orders/request", response_model=schemas.OrderRequestOut, status_code=201)
-def create_order_request(data: schemas.OrderRequestIn, current_user: models.User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+def create_order_request(data: schemas.OrderRequestIn, request: Request, current_user: models.User | None = Depends(get_optional_user), db: Session = Depends(get_db)):
+    _limit_requests(request, "order", 20)
     quote = _quote(data, current_user, db)
+    if data.expected_total_minor is not None and data.expected_total_minor != quote["total_minor"]:
+        raise HTTPException(409, "Yekun məbləğ dəyişib. Qiyməti yenidən hesablayın və sifarişi yoxlayın.")
     order = models.Order(
         user_id=current_user.id if current_user else None,
         customer_name=data.contact_name.strip(), phone=data.phone.strip(), address=data.address.strip(),
@@ -637,31 +612,19 @@ def update_order_status(order_id: int, data: schemas.OrderStatusIn, current_user
     order = db.get(models.Order, order_id)
     if not order:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sifariş tapılmadı")
-    allowed = {"request": {"confirmed", "cancelled"}, "new": {"confirmed", "cancelled"}, "confirmed": {"completed", "cancelled"}, "completed": {"refunded"}, "cancelled": set(), "refunded": set()}
-    if data.status not in allowed.get(order.status, set()):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Sifariş statusu bu mərhələyə keçirilə bilməz")
-    previous_level = None
-    if order.user_id:
-        before = loyalty_for(_completed_spend_minor(order.user_id, db), True)
-        previous_level = before.label if before else None
-    order.status = data.status
-    db.flush()
-    if order.user_id:
-        after = loyalty_for(_completed_spend_minor(order.user_id, db), True)
-        if after and previous_level != after.label:
-            _loyalty_event(db, order.user_id, previous_level, after.label, "Tamamlanmış sifariş")
-    db.commit()
-    db.refresh(order)
+    order_flow.change_status(db, order, data.status)
     return order
 
 
 @app.get("/loyalty/me", response_model=schemas.LoyaltyOut)
 def my_loyalty(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    spend = _completed_spend_minor(current_user.id, db)
+    if loyalty.sync_level(db, current_user, "Status yeniləndi"):
+        db.commit()
+    spend = loyalty.completed_minor(db, current_user.id)
     level = loyalty_for(spend, True)
     following = next_loyalty_level(spend, True)
     history = db.scalars(select(models.LoyaltyEvent).where(models.LoyaltyEvent.user_id == current_user.id).order_by(models.LoyaltyEvent.created_at.desc())).all()
-    return schemas.LoyaltyOut(level=level.label, discount_percent=level.discount_percent, completed_spend_minor=spend, next_level=following.label if following else None, amount_to_next_minor=following.minimum_minor - spend if following else None, history=history)
+    return schemas.LoyaltyOut(tiers=loyalty.get_tiers(db), level=level.label, discount_percent=level.discount_percent, completed_spend_minor=spend, next_level=following.label if following else None, amount_to_next_minor=following.minimum_minor - spend if following else None, history=history)
 
 
 @app.get("/recipients", response_model=list[schemas.RecipientOut])

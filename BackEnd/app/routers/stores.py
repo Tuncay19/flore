@@ -22,11 +22,11 @@ class StoreProductOut(BaseModel):
     image: str | None
     store_name: str
     company_id: int | None
-    is_house: bool  # True = saytın öz mağazası (Ağ çiçəyim)
+    is_house: bool  # True = saytın öz mağazası (Florè)
 
 
 class ProductStoreIn(BaseModel):
-    # Məcburi sahədir, amma null ola bilər: null = məhsulu saytın öz mağazasına (Ağ çiçəyim) qaytar
+    # Məcburi sahədir, amma null ola bilər: null = məhsulu saytın öz mağazasına (Florè) qaytar
     company_id: int | None
 
 
@@ -53,7 +53,7 @@ def _rows(db: Session):
 
 @router.get("/products", response_model=list[StoreProductOut])
 def catalog_products(db: Session = Depends(get_db)):
-    """Saytın öz məhsulları (Ağ çiçəyim) və təsdiqlənmiş şirkətlərin məhsulları, mağaza adı ilə."""
+    """Saytın öz məhsulları (Florè) və təsdiqlənmiş şirkətlərin məhsulları, mağaza adı ilə."""
     return [_out(p, c) for p, c in _rows(db) if p.is_listed and (c is None or c.status == "approved")]
 
 
@@ -65,7 +65,7 @@ def admin_products(db: Session = Depends(get_db)):
 
 @admin_router.patch("/products/{product_id}/store", response_model=StoreProductOut)
 def assign_store(product_id: int, data: ProductStoreIn, db: Session = Depends(get_db)):
-    """Məhsulu bir mağazaya aid edir: company_id = şirkətin id-si, null = Ağ çiçəyim."""
+    """Məhsulu bir mağazaya aid edir: company_id = şirkətin id-si, null = Florè."""
     product = db.get(models.Product, product_id)
     if product is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Məhsul tapılmadı")

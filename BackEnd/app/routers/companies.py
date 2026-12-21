@@ -10,7 +10,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
-from .. import loyalty, models, schemas
+from .. import loyalty, models, order_flow, schemas
 from ..database import get_db
 from ..deps import require_company
 from ..security import hash_password
@@ -285,7 +285,9 @@ def delete_product(
 # ---------------- Şirkətin sifarişləri ----------------
 def _company_order_out(order: models.Order, company: models.Company) -> schemas.CompanyOrderOut:
     mine = [item for item in order.items if item.company_id == company.id]
+    steps = order_flow.allowed(order.status, company=True) if len(mine) == len(order.items) else []
     return schemas.CompanyOrderOut(
+        allowed_statuses=steps,
         id=order.id,
         created_at=order.created_at,
         status=order.status,
@@ -303,7 +305,7 @@ def _company_order_out(order: models.Order, company: models.Company) -> schemas.
         items=[schemas.OrderItemOut.model_validate(i, from_attributes=True) for i in mine],
         my_total=round(sum(i.unit_price * i.quantity for i in mine), 2),
         # Sifarişdə başqa məhsullar da varsa (saytın gülləri, başqa şirkət), statusu admin idarə edir
-        can_update_status=len(mine) == len(order.items) and order.status != "cancelled",
+        can_update_status=bool(steps),
     )
 
 
@@ -345,6 +347,8 @@ def my_company_stats(company: models.Company = Depends(require_company), db: Ses
     by_product: dict[int | str, dict] = {}
     sales: list[schemas.SaleOut] = []
     for order, item in rows:
+        if order.status not in loyalty.FULFILLED:
+            continue
         line = round(item.unit_price * item.quantity, 2)
         row = by_product.setdefault(item.product_id or item.name, {"name": item.name, "quantity": 0, "revenue": 0.0})
         row["quantity"] += item.quantity
@@ -361,7 +365,7 @@ def my_company_stats(company: models.Company = Depends(require_company), db: Ses
     return schemas.CompanyStatsOut(
         revenue_total=round(sum(s.line_total for s in sales), 2),
         sold_quantity=sum(s.quantity for s in sales),
-        orders_total=len({s.order_id for s in sales}),
+        orders_total=len({order.id for order, _ in rows}),
         top_product=schemas.TopProductOut(**{**top, "revenue": round(top["revenue"], 2)}) if top else None,
         sales=sales[:200],
     )
@@ -387,7 +391,5 @@ def update_company_order(
     if order.status == "cancelled":
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Ləğv edilmiş sifarişin statusu dəyişdirilmir")
 
-    order.status = data.status
-    db.commit()
-    db.refresh(order)
+    order_flow.change_status(db, order, data.status)
     return _company_order_out(order, company)

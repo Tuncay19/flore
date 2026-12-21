@@ -10,16 +10,16 @@ export type Tier = {
 };
 
 export type Loyalty = {
-  level: Tier;
-  total_spent: number;
-  next_level: Tier | null;
-  remaining_to_next: number;
-  progress_percent: number;
+  level: string;
+  discount_percent: number;
+  next_level: string | null;
+  completed_spend_minor: number;
+  amount_to_next_minor: number | null;
   tiers: Tier[];
 };
 
 // Daxil olmuş istifadəçinin statusu və endirimi (GET /loyalty/me). Qonaq üçün data = null.
-export function useLoyalty() {
+export function useLoyalty(reload = 0) {
   const { token } = useAuth();
   const [data, setData] = useState<Loyalty | null>(null);
   const [loading, setLoading] = useState(false);
@@ -47,7 +47,7 @@ export function useLoyalty() {
     return () => {
       off = true;
     };
-  }, [token]);
+  }, [token, reload]);
 
   return { data, loading };
 }

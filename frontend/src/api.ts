@@ -1,3 +1,5 @@
+import type { Preparation } from "./pages/PreparationDetails";
+
 // Lokal şəbəkədə (telefon daxil olmaqla) frontend eyni origin-dəki Vite proxy-dən istifadə edir.
 // Production-da VITE_API_URL ilə ayrıca API ünvanı verilə bilər.
 export const API: string = import.meta.env.VITE_API_URL || "/api";
@@ -16,7 +18,7 @@ export type User = {
 };
 export type TokenOut = { access_token: string; token_type: string; user: User };
 
-export type OrderOut = {
+export type OrderOut = Preparation & {
   id: number;
   total: number;
   status: string;
@@ -26,6 +28,7 @@ export type OrderOut = {
   discount: number;
   discount_percent: number;
   loyalty_level: string | null;
+  delivery_minor?: number;
   payment_method?: string;
   address?: string | null;
   receiver_name?: string | null;

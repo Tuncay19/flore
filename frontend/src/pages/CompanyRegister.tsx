@@ -110,8 +110,7 @@ export default function CompanyRegister({
         <h1>Şirkət qeydiyyatı</h1>
 
         <p>
-          Florè ailəsinə qoşulun və məhsullarınızı
-          müştərilərə təqdim edin.
+          Şirkətinizin məlumatlarını və qeydiyyat sənədini göndərin. Müraciətiniz təsdiqləndikdən sonra məhsul əlavə edə bilərsiniz.
         </p>
 
         {sent ? <div className="company-sent" role="status">
@@ -196,7 +195,7 @@ export default function CompanyRegister({
             Şirkət sənədi
             <span className="company-upload-area">
               <Upload size={23} />
-              {document ? document.name : "Sənəd seçmək üçün klikləyin"}
+              {document ? document.name : "Sənədi seç"}
               <small>PDF, JPG və ya PNG · ən çox 3 MB</small>
               <input
                 ref={fileInput}
@@ -230,9 +229,7 @@ export default function CompanyRegister({
           )}
         </form>}
 
-        <p className="company-register-note">
-          Qeydiyyatdan sonra müraciətiniz admin tərəfindən yoxlanılacaq.
-        </p>
+
       </div>
     </main>
   );

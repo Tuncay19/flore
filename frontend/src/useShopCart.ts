@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
+import { useAuth } from "./Auth";
 import type { Flower } from "./data";
 import { useAllFlowers } from "./stores";
 
 type Line = { id: number; quantity: number };
-const key = "flore-cart-v1";
+const guestKey = "flore-cart-v1";
 
-function readCart(): Line[] {
+function readCart(key: string): Line[] {
   try {
     const data: unknown = JSON.parse(localStorage.getItem(key) || "[]");
     if (!Array.isArray(data)) return [];
@@ -21,8 +22,27 @@ function readCart(): Line[] {
   } catch { return []; }
 }
 
+function mergeLines(lines: Line[], changes: Line[]) {
+  const counts = new Map(lines.map(({ id, quantity }) => [id, quantity]));
+  for (const { id, quantity } of changes) {
+    const next = Math.min(99, (counts.get(id) || 0) + quantity);
+    if (next > 0) counts.set(id, next);
+    else counts.delete(id);
+  }
+  return Array.from(counts, ([id, quantity]) => ({ id, quantity }));
+}
+
 export function useShopCart() {
-  const [lines, setLines] = useState(readCart);
+  const { user } = useAuth();
+  const key = user?.role === "user" ? guestKey + ":" + user.id : guestKey;
+  const [stored, setStored] = useState(() => ({ key, lines: readCart(key) }));
+  // Hesab dəyişəndə əvvəlki siyahını yeni açara yazmadan səbəti yenidən qur.
+  if (key !== stored.key) {
+    const guest = stored.key === guestKey ? stored.lines : [];
+    setStored({ key, lines: mergeLines(readCart(key), guest) });
+  }
+  const { lines } = stored;
+  const setLines = (next: Line[]) => setStored({ key, lines: next });
   const products = useAllFlowers();
   const cart = useMemo(() => lines.flatMap(({id, quantity}) => {
     const flower = products.find((p) => p.id === id);
@@ -31,20 +51,16 @@ export function useShopCart() {
 
   useEffect(() => {
     try {
+      if (stored.key !== key) return;
       if (lines.length) localStorage.setItem(key, JSON.stringify(lines));
       else localStorage.removeItem(key);
+      if (key !== guestKey) localStorage.removeItem(guestKey);
     } catch { /* Brauzer yaddaşı bağlı olsa da, cari seçim işləyir. */ }
-  }, [lines]);
+  }, [key, stored.key, lines]);
 
-  const add = (changes: Line[]) => setLines((previous) => {
-    const counts = new Map(previous.map(({id, quantity}) => [id, quantity]));
-    for (const { id, quantity } of changes) {
-      const next = Math.min(99, (counts.get(id) || 0) + quantity);
-      if (next > 0) counts.set(id, next);
-      else counts.delete(id);
-    }
-    return Array.from(counts, ([id, quantity]) => ({ id, quantity }));
-  });
+  const add = (changes: Line[]) => setStored((previous) => ({
+    key: previous.key, lines: mergeLines(previous.lines, changes),
+  }));
   return {
     cart, add,
     change: (flower: Flower, delta: number) => add([{ id: flower.id, quantity: delta }]),

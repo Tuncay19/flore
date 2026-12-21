@@ -1,3 +1,4 @@
+import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Annotated, Any, Literal
 
@@ -140,7 +141,27 @@ class OrderItemOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class OrderOut(BaseModel):
+class FloristPlan(BaseModel):
+    model_config = {"from_attributes": True}
+
+    style: str
+    shape: str
+    wrapping: str
+    color_tone: str | None
+    ribbon_color: str | None
+    latest_instruction: str | None
+
+
+class PreparationDetails(BaseModel):
+    delivery_date: str | None = None
+    delivery_slot: str | None = None
+    note: str | None = None
+    card_style: str | None = None
+    bouquet: FloristPlan | None = None
+
+
+class OrderOut(PreparationDetails):
+    delivery_minor: int = 0
     id: int
     subtotal: float
     discount: float
@@ -181,8 +202,8 @@ class AssistantOut(BaseModel):
 
 
 class QuoteItemIn(BaseModel):
-    product_id: int = Field(ge=1)
-    quantity: int = Field(ge=1, le=99)
+    product_id: int = Field(strict=True, ge=1)
+    quantity: int = Field(strict=True, ge=1, le=99)
 
 
 class QuoteItemOut(QuoteItemIn):
@@ -207,14 +228,23 @@ class QuoteOut(BaseModel):
     discount_percent: int
 
 
+def validate_phone(value: str) -> str:
+    digits = re.sub(r"[^0-9]", "", value)
+    if not re.fullmatch(r"\+?[0-9 ()-]+", value) or not 5 <= len(digits) <= 15:
+        raise ValueError("Telefon nömrəsini yoxlayın.")
+    return value
+
+
 class OrderRequestIn(QuoteIn):
+    expected_total_minor: int | None = Field(default=None, ge=0, strict=True)
+
     @field_validator("contact_name", "phone", "recipient_name", "address", mode="before")
     @classmethod
     def trim_contact(cls, value):
         return value.strip() if isinstance(value, str) else value
 
     contact_name: str = Field(min_length=2, max_length=100)
-    phone: str = Field(min_length=5, max_length=30)
+    phone: Annotated[str, AfterValidator(validate_phone)] = Field(min_length=5, max_length=30)
     recipient_name: str = Field(min_length=2, max_length=100)
     address: str = Field(min_length=5, max_length=255)
     delivery_date: str | None = Field(default=None, max_length=10)
@@ -255,9 +285,8 @@ BouquetShape = Literal["Dairəvi", "Uzunsov", "Sərbəst", "Kaskad"]
 BouquetWrapping = Literal["Sadə kağız", "Premium mat kağız", "Lentli", "Qablaşdırmasız"]
 
 
-class BouquetItemIn(BaseModel):
-    product_id: int = Field(ge=1)
-    quantity: int = Field(ge=1, le=99)
+class BouquetItemIn(QuoteItemIn):
+    pass
 
 
 class BouquetPlanIn(BaseModel):
@@ -305,6 +334,7 @@ class LoyaltyEventOut(BaseModel):
 
 
 class LoyaltyOut(BaseModel):
+    tiers: list["TierOut"]
     level: str
     discount_percent: int
     completed_spend_minor: int
@@ -424,7 +454,7 @@ class CompanyStatusIn(BaseModel):
 class CompanyProductIn(BaseModel):
     model_config = {"str_strip_whitespace": True}
     name: str = Field(min_length=1, max_length=150)
-    price: float = Field(gt=0, le=100000)
+    price: float = Field(ge=0.01, le=100000, multiple_of=0.01)
     description: str = Field(default="", max_length=2000)
     image: str | None = Field(default=None, max_length=8_000_000)
 
@@ -465,26 +495,8 @@ class AdminUserOut(BaseModel):
     created_at: UtcDatetime
 
 
-class FloristPlan(BaseModel):
-    model_config = {"from_attributes": True}
-
-    style: str
-    shape: str
-    wrapping: str
-    color_tone: str | None
-    ribbon_color: str | None
-    latest_instruction: str | None
-
-
-class PreparationDetails(BaseModel):
-    delivery_date: str | None = None
-    delivery_slot: str | None = None
-    note: str | None = None
-    card_style: str | None = None
-    bouquet: FloristPlan | None = None
-
-
 class AdminOrderOut(PreparationDetails):
+    allowed_statuses: list[str] = Field(default_factory=list)
     id: int
     customer_name: str
     phone: str
@@ -504,6 +516,7 @@ class CompanyOrderStatusIn(BaseModel):
 
 
 class CompanyOrderOut(PreparationDetails):
+    allowed_statuses: list[str] = Field(default_factory=list)
     id: int
     created_at: UtcDatetime
     status: str

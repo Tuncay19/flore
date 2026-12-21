@@ -4,7 +4,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .models import LoyaltyTier, Product, User
-from .pricing import CATALOG
+from .pricing import CATALOG, LOYALTY_LEVELS
 from .security import hash_password, verify_password
 
 IMAGE_EXTENSIONS = {
@@ -32,6 +32,8 @@ def seed_products(db: Session) -> None:
     products = db.scalars(select(Product)).all()
     changed = False
     for product in products:
+        if product.id > len(CATALOG) or CATALOG[product.id - 1].name != product.name:
+            continue
         expected_url = expected_image_urls.get(product.name)
         if expected_url and product.image_url != expected_url:
             product.image_url = expected_url
@@ -40,21 +42,16 @@ def seed_products(db: Session) -> None:
         db.commit()
 
 
-TIERS = [
-    ("silver", "SILVER", 0, 2),
-    ("gold", "GOLD", 300, 5),
-    ("platinum", "PLATINUM", 650, 10),
-    ("diamond", "DIAMOND", 1000, 15),
-]
-
-
 def seed_loyalty_tiers(db: Session) -> None:
-    if db.scalar(select(func.count(LoyaltyTier.code))) == 0:
-        db.add_all(
-            LoyaltyTier(code=code, name=name, min_spent=float(min_spent), discount_percent=pct)
-            for code, name, min_spent, pct in TIERS
-        )
-        db.commit()
+    for level in LOYALTY_LEVELS:
+        row = db.get(LoyaltyTier, level.code)
+        if not row:
+            row = LoyaltyTier(code=level.code)
+            db.add(row)
+        row.name = level.label
+        row.min_spent = level.minimum_minor / 100
+        row.discount_percent = level.discount_percent
+    db.commit()
 
 
 def seed_admin(db: Session) -> None:

@@ -80,9 +80,9 @@ function validate(tab: Tab, data: Record<string, string>): FieldErrors {
   const errors: FieldErrors = {};
   if (tab === "register" && data.full_name.trim().length < 2) errors.full_name = "Ad və soyad ən azı 2 simvol olmalıdır.";
   if (!emailPattern.test(data.email.trim())) errors.email = "Düzgün e-poçt ünvanı yazın.";
-  if (data.password.length < 8) errors.password = "Parol ən azı 8 simvol olmalıdır.";
+  if (data.password.length < 8) errors.password = "Şifrə ən azı 8 simvoldan ibarət olmalıdır.";
   if (new TextEncoder().encode(data.password).length > 72) errors.password = "Şifrə 72 baytdan uzun ola bilməz.";
-  if (tab === "register" && data.password !== data.password_confirm) errors.password_confirm = "Parollar eyni olmalıdır.";
+  if (tab === "register" && data.password !== data.password_confirm) errors.password_confirm = "Şifrələr eyni olmalıdır.";
   if (data.phone && !/^[0-9\s()-]{7,18}$/.test(data.phone.trim())) errors.phone = "Telefon nömrəsini düzgün formatda yazın.";
   return errors;
 }
@@ -198,7 +198,7 @@ export function AuthModal({ open, close, onSession, registerCompany }: Props) {
         method: "POST",
         body: data,
       });
-      setMessage({ tone: "success", text: tab === "login" ? "Xoş gördük. Hesabınıza daxil oldunuz." : "Hesabınız uğurla yaradıldı." });
+      setMessage({ tone: "success", text: tab === "login" ? "Hesabınıza daxil oldunuz." : "Hesabınız uğurla yaradıldı." });
       completionTimerRef.current = window.setTimeout(() => {
         onSession(session);
         form.reset();
@@ -232,8 +232,8 @@ export function AuthModal({ open, close, onSession, registerCompany }: Props) {
           <button className="auth-close" type="button" onClick={requestClose} aria-label="Bağla"><X size={19} /></button>
           <p className="auth-eyebrow">FLORÈ HESAB</p>
           {recover ? <PasswordRecovery back={() => { setRecover(false); switchTab("login"); }} /> : <>
-          <h2 id="auth-title">{tab === "login" ? "Yenidən xoş gəldin." : "Hesabını yarat."}</h2>
-          <p className="auth-intro">{tab === "login" ? "Sevimlilərinə, sifarişlərinə və xüsusi günlərinə qayıt." : "Seçimlərini və xüsusi günlərini bir yerdə saxla."}</p>
+          <h2 id="auth-title">{tab === "login" ? "Hesaba giriş" : "Qeydiyyat"}</h2>
+          <p className="auth-intro">{tab === "login" ? "Sifarişlərinizi və sevimli güllərinizi görmək üçün daxil olun." : "Sifarişlərinizi izləyin və güllərə 2% endirim qazanın."}</p>
 
           <div className="auth-tabs" role="tablist" aria-label="Hesab əməliyyatları">
             <button id="login-tab" type="button" role="tab" aria-selected={tab === "login"} aria-controls="auth-form" className={tab === "login" ? "active" : ""} onClick={() => switchTab("login")}>Giriş</button>
@@ -245,7 +245,7 @@ export function AuthModal({ open, close, onSession, registerCompany }: Props) {
             Şirkət kimi qeydiyyat <ArrowUpRight size={16} />
           </button>}
 
-          {googleLoginAvailable ? <><GoogleButton onSuccess={(session) => { onSession(session); requestClose(); }} onError={(text) => setMessage({ tone: "error", text })} /><div className="auth-or"><span>və ya</span></div></> : <p className="auth-google-note">Google ilə giriş hazırda əlçatan deyil.</p>}
+          {googleLoginAvailable ? <><GoogleButton onSuccess={(session) => { onSession(session); requestClose(); }} onError={(text) => setMessage({ tone: "error", text })} /><div className="auth-or"><span>və ya</span></div></> : null}
           <form id="auth-form" key={tab} onSubmit={submit} noValidate aria-labelledby={tab === "login" ? "login-tab" : "register-tab"}>
             {tab === "register" && <label>Ad, soyad
               <input ref={firstFieldRef} name="full_name" autoComplete="name" {...fieldState("full_name")} />
@@ -262,11 +262,11 @@ export function AuthModal({ open, close, onSession, registerCompany }: Props) {
                 {errors.phone ? <span id="phone-error" className="auth-field-error">{errors.phone}</span> : <span className="auth-hint">İxtiyari</span>}
               </label>
             </>}
-            <label>Parol
+            <label>Şifrə
               <input name="password" type="password" autoComplete={tab === "login" ? "current-password" : "new-password"} {...fieldState("password")} />
               {errors.password ? <span id="password-error" className="auth-field-error">{errors.password}</span> : <span className="auth-hint">Ən azı 8 simvol</span>}
             </label>
-            {tab === "register" && <label>Parolu təsdiqlə
+            {tab === "register" && <label>Şifrəni təkrarlayın
               <input name="password_confirm" type="password" autoComplete="new-password" {...fieldState("password_confirm")} />
               {errors.password_confirm && <span id="password_confirm-error" className="auth-field-error">{errors.password_confirm}</span>}
             </label>}
@@ -281,7 +281,7 @@ export function AuthModal({ open, close, onSession, registerCompany }: Props) {
         </div>
         <aside className="auth-floral" aria-hidden="true">
           <img src="/images/flowers/pion.jpeg" alt="" />
-          <div><span>Florè</span><b>Hər hədiyyənin<br />öz dili var.</b><em>BAKI · ÇİÇƏK ATELYESİ</em></div>
+          <div><span>Florè</span><b>Fərdi buketlər<br />və çatdırılma</b><em>BAKI · ÇİÇƏK ATELYESİ</em></div>
         </aside>
       </section>
     </div>

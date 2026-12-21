@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, History, Minus, Plus, Save } from "lucide-react";
+import { useLang } from "./i18n";
 import { useAuth } from "./Auth";
 import { api } from "./api";
 import { bouquetShapes, bouquetStyles, bouquetWrappings, selectionMatchesPlan, type BouquetPlan, type BouquetPlanVersion, type BouquetShape, type BouquetStyle, type BouquetWrapping } from "./bouquet";
@@ -19,6 +20,7 @@ type Props = {
 const colorTones = ["Təbii", "Krem", "Pudra çəhrayısı", "Ağ", "Tünd bordo"];
 
 export default function BouquetStudio({ cart, change, plan, setPlan, backToCatalog, addToOrder }: Props) {
+  const { locale } = useLang();
   const [style, setStyle] = useState<BouquetStyle>(plan?.style ?? "Romantik");
   const [shape, setShape] = useState<BouquetShape>(plan?.shape ?? "Dairəvi");
   const [wrapping, setWrapping] = useState<BouquetWrapping>(plan?.wrapping ?? "Premium mat kağız");
@@ -140,7 +142,15 @@ export default function BouquetStudio({ cart, change, plan, setPlan, backToCatal
       <section className="studio-panel" aria-busy={busy}>
         <h2>Buket planı</h2>
         {current && plan ? <>
-          <ul>{plan.plan.composition_rules.map((rule) => <li key={rule}>{rule}</li>)}</ul>
+          <dl className="plan-summary">
+            <div><dt>Əsas gül</dt><dd>{plan.plan.focal_flower}</dd></div>
+            <div><dt>Üslub</dt><dd>{plan.style}</dd></div>
+            <div><dt>Forma</dt><dd>{plan.shape}</dd></div>
+            <div><dt>Qablaşdırma</dt><dd>{plan.wrapping}</dd></div>
+            {plan.color_tone && <div><dt>Rəng tonu</dt><dd>{plan.color_tone}</dd></div>}
+            {plan.wrapping === "Lentli" && <div><dt>Lentin rəngi</dt><dd>{plan.ribbon_color}</dd></div>}
+          </dl>
+          {plan.latest_instruction && <p translate="no">{plan.latest_instruction}</p>}
           <form onSubmit={(event) => { event.preventDefault(); void update("refine"); }}>
             <label>Kompozisiya düzəlişi
               <textarea value={instruction} onChange={(e) => setInstruction(e.target.value)} minLength={3} maxLength={280}
@@ -153,17 +163,17 @@ export default function BouquetStudio({ cart, change, plan, setPlan, backToCatal
             {versions.length > 0 && <details>
               <summary><History size={16}/> Versiyalar</summary>
               {versions.map((version) => <button key={version.id} disabled={busy} onClick={() => update("restore", version.id)}>
-                {version.reason} · {new Date(version.created_at).toLocaleString("az-AZ")} · {version.style} — Bərpa et
+                {version.reason} · {new Date(version.created_at).toLocaleString(locale)} · {version.style} — Bərpa et
               </button>)}
             </details>}
           </div>
           {historyError && <p role="alert">Versiyaları yükləmək mümkün olmadı.</p>}
           <button className="primary" disabled={busy} onClick={() => addToOrder(plan)}>Sifarişə keç <ArrowRight size={17}/></button>
         </> : <>
-          <p>{plan ? "Seçim dəyişib. Yeni planı təsdiqlə." : "Üslubu, formanı və qablaşdırmanı seç. Florist buketi seçdiyin güllərlə hazırlayacaq."}</p>
+          <p>{plan ? "Seçim dəyişib. Planı yeniləyin." : "Üslubu, formanı və qablaşdırmanı seçin. Florist buketi seçdiyiniz güllərdən hazırlayacaq."}</p>
           <button className="primary" disabled={busy} onClick={() => update("create")}>{plan ? "Planı yenilə" : "Planı yarat"}</button>
         </>}
-        <p role="status">{busy ? "Gözlə…" : notice}</p>
+        <p role="status">{busy ? "Gözləyin…" : notice}</p>
       </section>
     </div>}
   </section>;

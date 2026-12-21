@@ -3,7 +3,7 @@ import { API, api } from "./api";
 import { flowers, type Flower } from "./data";
 
 // Backend əlçatmaz olsa da, saytın öz gülləri bu mağazaya aid göstərilir.
-export const DEFAULT_STORE = "Ağ çiçəyim";
+export const DEFAULT_STORE = "Florè";
 
 type StoreProduct = {
   id: number;

@@ -1,66 +1,79 @@
-# Florè — seçimini yarat
+# Florè — fərdi buket sifarişi
 
-Florè Bakı üçün fərdi gül seçim və sifariş platformasıdır. Müştəri hazır buket seçmək əvəzinə kataloqdan gülləri və miqdarları özü müəyyən edir.
+Florè Bakıda və ətraf ərazilərdə gül seçmək, buketin necə hazırlanacağını floristə bildirmək və çatdırılma üçün sifariş vermək imkanı yaradır. Alıcı gül növlərini və sayını özü seçir. Florist sifarişdəki siyahıya, qablaşdırma seçiminə və qeydlərə əsaslanır.
 
-## Bu branch-də olanlar
-
-- 15 gül çeşidi üçün ayrıca məhsul məlumatları və lokal fotolar
-- Azərbaycan, rus və ingilis dili seçimi
-- Açıq və tünd görünüş rejimi
-- Axtarış, əhval filtrləri, sevimlilər və səbət
-- Giriş və qeydiyyat interfeysi
-- Xidmətlər, çatdırılma və özəl günlər bölmələri
-- Buket studiyası: strukturlaşdırılmış gül planı, stil/forma/qablaşdırma seçimləri, düzəlişlər və sifarişə əlavə etmə
-- Serverdə buket planının yoxlanması və sifarişdə gül növləri ilə miqdarların tutuşdurulması
+[Müdafiə ssenarisi və nümunə hesablamalar](MUDAFIE.md)
 
 ## Lokal işə salma
 
-Tələblər: Node.js, npm və Python.
+Sınaqdan keçirilən mühit Windows, Node.js 24, npm və Python 3.13-dür. Aşağıdakı əmrləri layihənin kök qovluğundan iki ayrı PowerShell pəncərəsində başladın.
 
-### Backend
-
-PowerShell-də:
+### 1. Server
 
 ```powershell
-cd BackEnd
+Set-Location BackEnd
 python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-python -m uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-### Frontend
+[Serverin vəziyyəti](http://127.0.0.1:8000/health) və [API sənədləri](http://127.0.0.1:8000/docs) server işə düşəndən sonra açılır. İlk açılışda cədvəllər yaradılır, mövcud bazada çatışmayan sütunlar yoxlanılır. Standart baza `BackEnd/flowershop.db` faylıdır. Demo üçün ayrıca baza seçmək istəyirsinizsə, serveri başlatmazdan əvvəl `$env:DATABASE_URL = 'sqlite:///./demo.db'` təyin edin. Real bazanı yeniləməzdən əvvəl ehtiyat nüsxə götürün.
 
-Yeni terminalda:
+### 2. Mağaza
 
 ```powershell
-cd frontend
+Set-Location frontend
 npm ci
-npm run dev
+npm run dev -- --host 127.0.0.1 --port 5173 --strictPort
 ```
 
-Vite adətən `http://localhost:5173` ünvanında açılır. Frontend `/api` sorğularını `http://127.0.0.1:8000` ünvanındakı backend-ə yönləndirir.
+[Florè-ni açın](http://127.0.0.1:5173/). Vite lokal `/api` sorğularını 8000 portuna ötürür. Kataloq şəkilləri `frontend/public/images/flowers` qovluğundadır. Şirkət məhsulları serverdən yüklənir. Giriş, endirim, sifariş, əlaqə və buket planını yoxlayarkən hər iki proses işləməlidir.
 
-## Konfiqurasiya
+## Arxitektura
 
-Mövcud bazada server ilk açılışda `bouquet_plans` cədvəlindən köhnə şəkil ünvanı və xidmət statusu sütunlarını silir. Planlar, gül siyahıları və sifariş əlaqələri qalır. Bu keçid üçün SQLite 3.35 və ya daha yeni versiyadan, yaxud PostgreSQL-dən istifadə edin.
+| Hissə | Texnologiya və məsuliyyət |
+| --- | --- |
+| Mağaza | React, TypeScript, Vite, CSS və Lucide. `frontend/src/App.tsx` səhifələri və sifarişi idarə edir. `?view=catalog` kimi ünvanlar birbaşa açılır. |
+| Mətn və görünüş | Azərbaycan dili ilkin seçimdir. `i18n.tsx`, `locales.ts` və `locale.ts` dil seçimini, məhsul adlarını, sabit yazıları və bildirişləri idarə edir. Açıq və tünd mövzular CSS dəyişənlərini paylaşır. |
+| Hesab | `Auth.tsx`, `favorites.tsx`, `useShopCart.ts`, `useBouquetDraft.ts` və `pages/`. Qonaq səbəti giriş zamanı alıcının bu brauzerdəki səbəti ilə birləşir. Hesabdan çıxanda başqa istifadəçi onun səbətini görmür. |
+| API | FastAPI və Pydantic sorğuları yoxlayır. `BackEnd/app/main.py` əsas əməliyyatları, `routers/` mağaza, şirkət, hesab, sifariş və dəstək əməliyyatlarını birləşdirir. |
+| Saxlama | SQLAlchemy və SQLite. `models.py` cədvəlləri, `migrate.py` uyğunluq dəyişikliklərini, `seed.py` ilkin kataloqu və endirim pillələrini idarə edir. |
+| Giriş və icazələr | bcrypt, JWT və serverdə rol yoxlamaları. Müştəri öz sifarişlərini, şirkət öz məhsullarının sifarişlərini, idarəçi ümumi siyahını görür. |
+| Hesablama | `pricing.py` qiymət və çatdırılmanı qəpiklə hesablayır. `loyalty.py` endirimi, `order_flow.py` icazəli status dəyişikliklərini müəyyən edir. |
 
-- Serverin istehsal mühitində `APP_ENV=production` və ən azı 32 simvolluq, təsadüfi `SECRET_KEY` təyin edin. Lokal rejimdə açar boş olduqda server hər açılışda yeni açar yaradır, əvvəlki giriş sessiyaları bitir.
-- Google girişi üçün `frontend/.env.example` faylındakı `VITE_GOOGLE_CLIENT_ID` və `BackEnd/.env.example` faylındakı `GOOGLE_CLIENT_ID` eyni Google OAuth Web client ID olmalıdır.
-- Ödəniş inteqrasiyası konfiqurasiya edilməyib; sifariş axınını canlı ödəniş kimi təqdim etməyin.
-- `.env` fayllarını və real açarları GitHub-a göndərməyin. `.env.example` faylları yalnız nümunə dəyərlər saxlayır.
+### Sifariş necə qeydə alınır
 
-## Mağaza və hesab bərpası
+1. Əsas kataloqun 15 gülü sabit ID-lərlə tanınır. `GET /catalog/products` mağaza adlarını və təsdiqlənmiş şirkətlərin satışdakı məhsullarını qaytarır. Büdcə köməkçisi `POST /assistant/recommend` ilə 4–500 AZN aralığında mövcud seçimlərə əsaslanan təklif verir.
+2. Buket studiyası `POST /bouquet-plans` ilə gül siyahısı, miqdar, üslub, forma, qablaşdırma və qeydləri saxlayır. Versiyanı bərpa etmək mümkündür. Düzəlişlər qaydalarla emal olunur. Şəkil generasiyası və dekor xidməti yoxdur.
+3. `POST /pricing/quote` məhsulun qiymətini serverdə tapır. Mərkəzi Bakı üçün endirimdən əvvəlki gül məbləği 100 AZN-ə çatanda çatdırılma pulsuzdur. Aşağı məbləğlərdə 10 AZN, ətraf ərazilərdə 25 AZN tətbiq olunur.
+4. `POST /orders/request` qiyməti təkrar hesablayır. Gözlənilən yekun dəyişibsə, yaxud planın gülləri və sayları uyğun gəlmirsə, server 409 qaytarır. Eyni plan ikinci sifarişə bağlanmır. Sifarişdə qiymət, alıcı, ünvan, vaxt, təbrik və varsa buket planı saxlanır.
+5. Alıcı `GET /orders` vasitəsilə tarixçəni görür. Təsdiq gözləyən və yeni qəbul edilmiş sifarişi ləğv edə bilər. Şirkət yalnız bütün məhsulları özünə aid olan sifarişin mərhələsini dəyişə bilər. Qarışıq sifarişi idarəçi idarə edir.
+6. Endirim pilləsi çatdırılmış və tamamlanmış sifarişlərdəki güllərin endirimdən əvvəlki məbləğinə görə hesablanır. Çatdırılma haqqı, ləğv edilmiş və geri qaytarılmış sifarişlər hesaba alınmır. Qeydiyyatdan sonra 2%, 300 AZN-dən çox alışa 5%, 650 AZN-dən çox alışa 10%, 1000 AZN-dən çox alışa 15% endirim tətbiq olunur.
 
-- Səhifə ünvanları `?view=catalog`, `?view=services`, `?view=contact` və `?view=dashboard&tab=orders` formasındadır. Panelə giriş hesabın roluna görə yoxlanılır.
-- Səbətdəki məhsul kodları və sayları eyni brauzerdə saxlanır. Sifariş təsdiqlənəndə seçim təmizlənir. Məbləği server hesablayır.
-- Server yenidən başlayanda `is_listed` sütunu əlavə olunur və məlum sınaq məhsulu ictimai satışdan çıxarılır. Köhnə sifarişlər və məhsulun idarəetmə qeydi qalır. Digər kompüterdə açılan tunel üçün həmin kompüterdə də kodu yeniləyin, serveri yenidən başladın və ön tərəfin yeni versiyasını işə salın.
-- Şifrə bərpası üçün yalnız `BackEnd/.env` daxilində `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` və `SMTP_SECURITY` təyin edilir. 465 portu üçün `ssl`, 587 üçün `starttls` seçin. Kod 10 dəqiqə və ən çox 5 cəhd üçün keçərlidir. Sorğu tezliyi bir server prosesi daxilində məhdudlaşdırılır. Bərpa tamamlananda köhnə giriş sessiyaları bağlanır.
-- Əlaqə forması mesajları admin panelinin **Mesajlar** bölməsinə yazır. Telefon, e-poçt və sosial keçidlər üçün `frontend/.env.example` faylındakı ictimai əlaqə sahələrini `frontend/.env` daxilində doldurub saytı yenidən yığın. Sosial keçidlər `https://` ilə başlamalıdır.
+## Konfiqurasiya və real istifadənin sərhədləri
+
+Nümunələr `BackEnd/.env.example` və `frontend/.env.example` fayllarındadır. Yalnız lazım olan dəyərləri eyni qovluqdakı şəxsi `.env` faylına yazın. Mövcud faylı əvəz etməyin. Server dəyişiklikləri üçün prosesi yenidən başladın. Frontend dəyişikliklərindən sonra saytı yenidən yığın.
+
+- **Sessiyalar.** Lokal sınaqda `SECRET_KEY` verilməsə, server müvəqqəti açar yaradır və yenidən başladıqda əvvəlki sessiyalar etibarsız olur. İstehsalda `APP_ENV=production` və ən azı 32 simvolluq təsadüfi, sabit `SECRET_KEY` tələb olunur. `VITE_` prefiksli sahələr brauzerə açıqdır. Onlara məxfi açar yazmayın.
+- **İdarəçi.** İlkin yaradılış üçün serverdə `ADMIN_EMAIL` və `ADMIN_PASSWORD` təyin edin. Ayrı e-poçt ünvanından istifadə edin. İlkin giriş yoxlanandan sonra həmin dəyişənləri server mühitindən yığışdırmaq olar. Şirkət müraciəti təsdiqlənənədək şirkət hesabına giriş açılmır.
+- **Google.** Eyni OAuth veb müştəri identifikatorunu `GOOGLE_CLIENT_ID` və `VITE_GOOGLE_CLIENT_ID` sahələrinə yazın. Saytın ünvanını icazəli mənbələrə daxil edin. Konfiqurasiya yoxdursa Google düyməsi gizlidir.
+- **Şifrə bərpası.** `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` və `SMTP_SECURITY` lazımdır. 465 portunda `ssl`, 587 portunda `starttls` istifadə olunur. Bərpa kodu 10 dəqiqə və ən çox 5 cəhd üçün keçərlidir.
+- **Əlaqə.** Forma müraciəti idarəçinin “Mesajlar” bölməsinə yazır. Rəsmi telefon, e-poçt və sosial şəbəkə ünvanları üçün frontend nümunəsindəki ictimai sahələri doldurun. `HOUSE_STORE_NAME` əsas mağazanın adıdır.
+- **Çatdırılma və ödəniş.** Sifariş sorğusunu əməkdaş təsdiqləyir. Ödəniş təhvil zamanı nağddır. Bank, kuryer, SMS və avtomatik göndəriş inteqrasiyaları yoxdur. Təqvim faylını cihazın təqviminə əlavə etdikdən sonra xatırlatmanı cihaz göstərir.
+- **Yayım.** `frontend/dist` statik fayllarını HTTPS ilə yayımlayın. `/api` prefiksini çıxaran əks proksi qurun və ya `VITE_API_URL` təyin edin. Ayrı domenlərdə `CORS_ORIGINS` icazəli ünvanların vergüllə ayrılmış siyahısıdır. Bazanın və yüklənmiş faylların davamlı saxlanmasını, giriş icazələrini və bərpanı yoxlayın. Sorğu limitləri hər server prosesində ayrıca işləyir. Səbət brauzerdə saxlanır və cihazlar arasında sinxronlaşmır.
 
 ## Yoxlamalar
 
-Layihənin kök qovluğunda `npm run typecheck --prefix frontend`, `npm run lint --prefix frontend` və `npm run build --prefix frontend` əmrlərini işlədin.
+Layihənin kökündən başlayın. `check_checkout.py` ayrıca müvəqqəti bazada qeydiyyat, giriş, icazələr, plan versiyaları, qiymət, tarixçə və ləğv sınağı keçirir.
 
-Backend mühitində `BackEnd` qovluğuna keçin. `python -m pip install pytest httpx pyflakes ruff` ilə yoxlama alətlərini quraşdırın. `python -m pytest -q tests` testləri işə salır, `python -m pyflakes app tests` və `ruff check app tests` isə kodu yoxlayır.
+```powershell
+npm run typecheck --prefix frontend
+npm run lint --prefix frontend
+npm run build --prefix frontend
+Set-Location BackEnd
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q tests
+.\.venv\Scripts\python.exe -m pyflakes app tests check_checkout.py
+.\.venv\Scripts\python.exe -m ruff check app tests check_checkout.py
+.\.venv\Scripts\python.exe check_checkout.py
+```

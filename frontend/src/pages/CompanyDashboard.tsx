@@ -1,3 +1,4 @@
+import { orderStatuses, statusLabels } from "../orderStatus";
 import PreparationDetails, { type Preparation } from "./PreparationDetails";
 import { usePanelTab } from "./usePanelTab";
 import { usePanelOrders } from "./usePanelOrders";
@@ -43,6 +44,7 @@ type CompanyOrder = Preparation & {
   items: { name: string; quantity: number; unit_price: number }[];
   my_total: number;
   can_update_status: boolean;
+  allowed_statuses: string[];
 };
 
 type Stats = {
@@ -61,23 +63,7 @@ type Stats = {
   }[];
 };
 
-const statusLabels: Record<string, string> = {
-  request: "Sorğu qəbul edildi",
-  new: "Qəbul edildi",
-  confirmed: "Təsdiqlənib",
-  preparing: "Hazırlanır",
-  delivering: "Yoldadır",
-  delivered: "Çatdırılıb",
-  completed: "Tamamlanıb",
-  cancelled: "Ləğv edilib",
-  refunded: "Məbləğ qaytarılıb",
-};
-
-const companyStatuses = [
-  { id: "preparing", label: "Hazırlanır" },
-  { id: "delivering", label: "Yoldadır" },
-  { id: "delivered", label: "Çatdırılıb" },
-];
+const companyStatuses = orderStatuses.filter(({ id }) => ["preparing", "delivering", "delivered"].includes(id));
 
 type ServerProduct = {
   id: number;
@@ -342,7 +328,7 @@ export default function CompanyDashboard() {
             </div>
 
             <h2 className="sales-title">Satış tarixçəsi</h2>
-            {statsError && <p role="alert">Satış məlumatı yüklənmədi. Serverin işlədiyini yoxlayın.</p>}
+            {statsError && <p role="alert">Satış məlumatları yüklənmədi. Yenidən cəhd edin.</p>}
             {stats && stats.sales.length === 0 && <p>Hələ satış yoxdur.</p>}
             {stats && stats.sales.length > 0 && (
               <div className="sales-scroll">
@@ -400,7 +386,7 @@ export default function CompanyDashboard() {
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Məsələn: Qırmızı gül buketi"
+                    placeholder="Məsələn, ağ qızılgül"
                     required
                   />
                 </label>
@@ -423,7 +409,7 @@ export default function CompanyDashboard() {
                   <textarea
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    placeholder="Məhsul haqqında məlumat..."
+                    placeholder="Gülün rəngini və xüsusiyyətlərini qeyd edin"
                   />
                 </label>
 
@@ -502,7 +488,7 @@ export default function CompanyDashboard() {
                 <p className="dashboard-order-meta">Alıcı: {order.receiver_name} · {order.payment_method === "card" ? "Kartla ödəniş" : "Nağd ödəniş"}</p>
                 <PreparationDetails order={order}/>
                 <div className="dashboard-order-footer"><strong>Məhsullarınızın məbləği: {order.my_total.toFixed(2)} AZN</strong>
-                  {order.can_update_status ? <label>Sifarişin vəziyyəti<select value={order.status} onChange={(event) => changeOrderStatus(order.id, event.target.value)}>{!companyStatuses.some((item) => item.id === order.status) && <option value={order.status} disabled>{statusLabels[order.status] ?? order.status}</option>}{companyStatuses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : <small>Bu sifarişin vəziyyətini admin yeniləyir.</small>}
+                  {order.can_update_status ? <label>Sifarişin vəziyyəti<select value={order.status} onChange={(event) => changeOrderStatus(order.id, event.target.value)}>{!companyStatuses.some((item) => item.id === order.status) && <option value={order.status} disabled>{statusLabels[order.status] ?? order.status}</option>}{companyStatuses.filter(item => item.id === order.status || order.allowed_statuses?.includes(item.id)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : <small>{statusLabels[order.status] ?? order.status}</small>}
                 </div>
               </article>
             ))}

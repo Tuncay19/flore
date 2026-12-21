@@ -103,3 +103,21 @@ button:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid 
   .cart-drawer.open { animation: drawerEnter .2s ease-out; }
   @keyframes drawerEnter { from { opacity:.2; transform:translateX(20px); } }
 }
+
+.app-shell .flower-story { display: block; padding: 12px 16px 18px; min-height: 0; }
+.app-shell .assistant-workspace { align-items: start; }
+.assistant-workspace :is(.chat-panel, .recommendation) { min-width: 0; border-radius: 16px; border: 1px solid var(--line); overflow: hidden; box-shadow: none; }
+.assistant-workspace .builder-controls { flex-wrap: wrap; margin-bottom: 16px; }
+.assistant-workspace .builder-controls input { min-width: 78px; }
+.assistant-workspace .builder-controls label { justify-content: space-between; }
+.assistant-workspace .builder-controls select { flex: 1; max-width: 100%; }
+.assistant-workspace .assistant-note { margin: 16px 0 0; line-height: 1.55; }
+.occasion-list .calendar-export { display: inline-block; color: var(--wine); background: transparent; border: 0; padding: 8px 0; font-weight: 600; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
+.plan-summary { margin: 20px 0; }
+.plan-summary > div { display: flex; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding: 9px 0; }
+.plan-summary dt { color: var(--muted); }
+.plan-summary dd { text-align: right; margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  .app-shell .flower-card .flower-story { padding: 10px 10px 14px; font-size: 13px; }
+  .app-shell :is(.assistant-intro,.planner-intro,.checkout-title,.favorites-page) h1 { font-size: clamp(38px, 10.8vw, 52px); }
+}

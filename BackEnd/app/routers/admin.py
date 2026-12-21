@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from .. import loyalty, models, schemas
+from .. import loyalty, models, order_flow, schemas
 from ..database import get_db
 from ..deps import require_admin
 from .companies import UPLOAD_DIR, company_out, delete_company_account
@@ -25,7 +25,7 @@ def stats(db: Session = Depends(get_db)):
         ).all()
     )
     revenue = db.scalar(
-        select(func.coalesce(func.sum(models.Order.total), 0.0)).where(models.Order.status != "cancelled")
+        select(func.coalesce(func.sum(models.Order.total), 0.0)).where(models.Order.status.in_(loyalty.FULFILLED))
     )
     return schemas.AdminStatsOut(
         companies_total=by_status.get("approved", 0),  # "Bütün şirkətlər" = yalnız təsdiqlənmişlər
@@ -97,6 +97,12 @@ def list_users(db: Session = Depends(get_db)):
     ]
 
 
+def order_details(order: models.Order) -> schemas.AdminOrderOut:
+    result = schemas.AdminOrderOut.model_validate(order, from_attributes=True)
+    result.allowed_statuses = order_flow.allowed(order.status)
+    return result
+
+
 @router.get("/orders", response_model=list[schemas.AdminOrderOut])
 def list_orders(
     db: Session = Depends(get_db),
@@ -111,7 +117,7 @@ def list_orders(
     )
     if before_id is not None:
         stmt = stmt.where(models.Order.id < before_id)
-    return [schemas.AdminOrderOut.model_validate(o, from_attributes=True) for o in db.scalars(stmt).all()]
+    return [order_details(o) for o in db.scalars(stmt).all()]
 
 
 @router.patch("/orders/{order_id}", response_model=schemas.AdminOrderOut)
@@ -123,16 +129,5 @@ def update_order_status(order_id: int, data: schemas.OrderStatusIn, db: Session 
     if order is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sifariş tapılmadı")
 
-    cancel_changed = (order.status == "cancelled") != (data.status == "cancelled")
-    order.status = data.status
-    db.flush()
-
-    # Ləğv olunmuş sifariş ümumi alışa sayılmır; ləğv ediləndə/geri qaytarılanda status yenidən hesablanır
-    if cancel_changed and order.user_id:
-        user = db.get(models.User, order.user_id)
-        if user is not None:
-            loyalty.sync_level(db, user, f"order-status:{order.id}")
-
-    db.commit()
-    db.refresh(order)
-    return schemas.AdminOrderOut.model_validate(order, from_attributes=True)
+    order_flow.change_status(db, order, data.status)
+    return order_details(order)

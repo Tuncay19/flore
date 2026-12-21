@@ -23,11 +23,11 @@ export default function PreparationDetails({ order }: { order: Preparation }) {
     <summary>Hazırlanma və çatdırılma</summary>
     {when && <p>{when}</p>}
     {bouquet && <>
-      <p>{[bouquet.style, bouquet.shape, bouquet.wrapping, bouquet.color_tone].filter(Boolean).join(" · ")}</p>
+      <p><span>{bouquet.style}</span> · <span>{bouquet.shape}</span> · <span>{bouquet.wrapping}</span>{bouquet.color_tone && <> · <span>{bouquet.color_tone}</span></>}</p>
       {bouquet.ribbon_color && <p>Lent · {bouquet.ribbon_color}</p>}
-      {bouquet.latest_instruction && <p>{bouquet.latest_instruction}</p>}
+      {bouquet.latest_instruction && <p translate="no">{bouquet.latest_instruction}</p>}
     </>}
     {card_style && <p>Təbrik kartı · {titles[card_style]}</p>}
-    {note && <p>{note}</p>}
+    {note && <p translate="no">{note}</p>}
   </details>;
 }

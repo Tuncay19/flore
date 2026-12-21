@@ -10,7 +10,7 @@ from email.message import EmailMessage
 from threading import Lock
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -27,16 +27,19 @@ RESET_LIFETIME = 600
 RESET_NOTICE = "Bu e-poçtla şifrəli hesab varsa, bərpa kodu göndəriləcək. Kod 10 dəqiqə qüvvədədir."
 
 
-def rate_limit(group: str, key: str, maximum: int) -> None:
+def rate_limit(group: str, key: str, maximum: int, *, seconds: int = 900) -> None:
     now = time.monotonic()
     with _guard:
         if len(_limits) > 500:
             expired = [name for name, times in _limits.items() if times[-1] <= now - 900]
             for name in expired:
                 del _limits[name]
-        recent = [t for t in _limits.get((group, key), []) if t > now - 900]
+        recent = [t for t in _limits.get((group, key), []) if t > now - seconds]
         if len(recent) >= maximum:
-            raise HTTPException(429, "Çox sayda cəhd etdiniz. 15 dəqiqə sonra yenidən yoxlayın.")
+            message = "Çox sorğu göndərildi. Bir dəqiqə sonra yenidən cəhd edin." if seconds == 60 else (
+                "Çox sayda cəhd etdiniz. 15 dəqiqə sonra yenidən yoxlayın."
+            )
+            raise HTTPException(429, message, headers={"Retry-After": str(seconds)})
         _limits[(group, key)] = recent + [now]
 
 
@@ -140,6 +143,8 @@ class ContactIn(BaseModel):
     name: str = Field(min_length=2, max_length=100)
     phone: str = Field(min_length=5, max_length=30)
     message: str = Field(min_length=3, max_length=800)
+
+    _check_phone = field_validator("phone")(schemas.validate_phone)
 
 
 @router.post("/contact", response_model=schemas.MessageOut, status_code=201)

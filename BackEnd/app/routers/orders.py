@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
-from .. import loyalty, models, schemas
+from .. import loyalty, models, order_flow, schemas
 from ..database import get_db
 from ..deps import get_current_user
 
@@ -75,10 +75,8 @@ def create_order(
     db.add(order)
     db.flush()  # order.id lazımdır və total_spent bu sifarişi də saysın
 
-    # Yeni ümumi məbləğ hədd keçibsə status yüksəlir (növbəti sifarişdən etibarən keçərli olur)
     if user is not None:
-        loyalty.sync_level(db, user, f"order:{order.id}")
-        # Sifariş tamamlandı: serverdəki səbət təmizlənir
+        # Sifariş qeydə alındı: serverdəki səbət təmizlənir
         db.execute(delete(models.CartItem).where(models.CartItem.user_id == user.id))
 
     db.commit()
@@ -91,14 +89,14 @@ def my_orders(user: models.User = Depends(get_current_user), db: Session = Depen
     stmt = (
         select(models.Order)
         .where(models.Order.user_id == user.id)
-        .options(selectinload(models.Order.items))
+        .options(selectinload(models.Order.items), selectinload(models.Order.bouquet))
         .order_by(models.Order.created_at.desc(), models.Order.id.desc())
     )
     return [schemas.OrderOut.model_validate(o) for o in db.scalars(stmt).all()]
 
 
 # Müştəri sifarişi yalnız bu statuslarda ləğv edə bilər (hazırlanmağa başlayandan sonra yox)
-CUSTOMER_CAN_CANCEL = {"new"}
+CUSTOMER_CAN_CANCEL = order_flow.CANCELLABLE
 
 
 @router.post("/{order_id}/cancel", response_model=schemas.OrderOut)
@@ -107,10 +105,10 @@ def cancel_order(
     user: models.User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    """Müştəri öz sifarişini ləğv edir (yalnız "Qəbul edildi" statusunda)."""
+    """Müştəri gözləyən və ya yeni qəbul edilmiş sifarişi ləğv edə bilər."""
     order = db.scalar(
         select(models.Order)
-        .options(selectinload(models.Order.items))
+        .options(selectinload(models.Order.items), selectinload(models.Order.bouquet))
         .where(models.Order.id == order_id, models.Order.user_id == user.id)
     )
     if order is None:
@@ -123,10 +121,5 @@ def cancel_order(
             "Sifariş artıq hazırlanır və ya çatdırılır, ləğv etmək mümkün deyil. Bizimlə əlaqə saxlayın.",
         )
 
-    order.status = "cancelled"
-    db.flush()
-    # Ləğv olunmuş sifariş ümumi alışa sayılmır: daimi müştəri statusu yenidən hesablanır
-    loyalty.sync_level(db, user, f"order-cancel:{order.id}")
-    db.commit()
-    db.refresh(order)
+    order_flow.change_status(db, order, "cancelled")
     return schemas.OrderOut.model_validate(order)

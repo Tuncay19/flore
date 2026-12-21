@@ -1,3 +1,4 @@
+import { orderStatuses } from "../orderStatus";
 import PreparationDetails, { type Preparation } from "./PreparationDetails";
 import { usePanelTab } from "./usePanelTab";
 import { Inbox } from "../Contact";
@@ -53,21 +54,12 @@ type AdminUser = {
 };
 
 type AdminOrder = Preparation & OrderOut & {
+  allowed_statuses: string[];
   customer_name: string;
   phone: string;
   user_id: number | null;
 };
 
-const orderStatuses = [
-  { id: "new", label: "Qəbul edildi" },
-  { id: "confirmed", label: "Təsdiqlənib" },
-  { id: "preparing", label: "Hazırlanır" },
-  { id: "delivering", label: "Yoldadır" },
-  { id: "delivered", label: "Çatdırılıb" },
-  { id: "completed", label: "Tamamlanıb" },
-  { id: "refunded", label: "Məbləğ qaytarılıb" },
-  { id: "cancelled", label: "Ləğv edilib" },
-];
 
 const sectorNames: Record<string, string> = {
   flowers: "Gül mağazası",
@@ -436,8 +428,8 @@ export default function AdminDashboard() {
                       <p>Alıcı · {o.receiver_name}</p>
                       <PreparationDetails order={o}/>
                       <label className="dashboard-order-control">Sifarişin vəziyyəti
-                        <select value={o.status} onChange={(event) => changeOrderStatus(o.id, event.target.value)}>
-                          {orderStatuses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                        <select disabled={!o.allowed_statuses?.length} value={o.status} onChange={(event) => changeOrderStatus(o.id, event.target.value)}>
+                          {orderStatuses.filter(item => item.id === o.status || o.allowed_statuses?.includes(item.id)).map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                           {!orderStatuses.some((item) => item.id === o.status) && <option value={o.status} disabled>{o.status === "request" ? "Sorğu qəbul edildi" : o.status}</option>}
                         </select>
                       </label>
