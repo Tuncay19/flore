@@ -1,5 +1,5 @@
 import { statusLabels } from "./orderStatus";
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CalendarDays, Check, ChevronRight, Clock3, Flower2, Heart, Menu, MessageCircle, Minus, Moon, Plus, Search, ShoppingBag, Sparkles, Sun, Trash2, Truck, X } from "lucide-react";
 import { flowers, moods, type Flower, type Mood } from "./data";
 import { useFavorites } from "./favorites";
@@ -8,10 +8,6 @@ import { AuthModal, useAuth } from "./Auth";
 import { api, ApiError, type User } from "./api";
 import { calendarFile } from "./calendar";
 import { applyLocale, counted, labelFor, type Locale } from "./locale";
-import AdminDashboard from "./pages/AdminDashboard";
-import CompanyDashboard from "./pages/CompanyDashboard";
-import CompanyRegister from "./pages/CompanyRegister";
-import UserDashboard from "./pages/UserDashboard";
 import "./auth.css";
 import "./locale.css";
 import "./dashboards.css";
@@ -45,6 +41,11 @@ function currentView(): View {
   return value && validViews.includes(value) ? value : "home";
 }
 
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const CompanyDashboard = lazy(() => import("./pages/CompanyDashboard"));
+const CompanyRegister = lazy(() => import("./pages/CompanyRegister"));
+const UserDashboard = lazy(() => import("./pages/UserDashboard"));
+
 export default function App() {
   const [view, setView] = useState<View>(currentView);
   const { cart, change, add, missing, discardMissing, clear } = useShopCart();
@@ -76,6 +77,8 @@ export default function App() {
   }, [locale]);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.content = theme === "dark" ? "#181317" : "#f3f8ed";
     localStorage.setItem("flore-theme", theme);
   }, [theme]);
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
@@ -118,6 +121,7 @@ export default function App() {
   const registerCompany = () => go("company");
   const dismissSplash = () => setSplash(false);
 
+  const panelFallback = <div className="empty-page" role="status">{labelFor("Yüklənir…", locale)}</div>;
   const accountRole = user?.role?.toLowerCase();
   useEffect(() => {
     if (!user?.is_admin && accountRole !== "admin" && accountRole !== "company") return;
@@ -128,10 +132,10 @@ export default function App() {
     window.history.replaceState(window.history.state, "", url);
     setView("dashboard");
   }, [accountRole, user?.is_admin]);
-  if (user?.is_admin || accountRole === "admin") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><AdminDashboard /></div>;
-  if (accountRole === "company") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyDashboard /></div>;
-  if (view === "dashboard" && user) return <div className="dash-scope"><UserDashboard onBack={() => go("home")} onCatalog={() => go("catalog")} onRecipients={() => go("account")} />{toast && <div className="toast" role="status"><Check size={16}/>{toast}</div>}</div>;
-  if (view === "company") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyRegister onBack={() => window.history.state?.flore ? window.history.back() : go("home")} /></div>;
+  if (user?.is_admin || accountRole === "admin") return <Suspense fallback={panelFallback}><div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><AdminDashboard /></div></Suspense>;
+  if (accountRole === "company") return <Suspense fallback={panelFallback}><div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyDashboard /></div></Suspense>;
+  if (view === "dashboard" && user) return <Suspense fallback={panelFallback}><div className="dash-scope"><UserDashboard onBack={() => go("home")} onCatalog={() => go("catalog")} onRecipients={() => go("account")} />{toast && <div className="toast" role="status"><Check size={16}/>{toast}</div>}</div></Suspense>;
+  if (view === "company") return <Suspense fallback={panelFallback}><div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyRegister onBack={() => window.history.state?.flore ? window.history.back() : go("home")} /></div></Suspense>;
 
   return <div className="app-shell">
     {splash && <Splash dismiss={dismissSplash} />}

@@ -8,7 +8,9 @@ const guestKey = "flore-cart-v1";
 
 function readCart(key: string): Line[] {
   try {
-    const data: unknown = JSON.parse(localStorage.getItem(key) || "[]");
+    // Köhnə versiyadan yalnız məhsul ID-si və miqdar köçürülür.
+    const saved = localStorage.getItem(key) ?? (key === guestKey ? localStorage.getItem("flore-cart") : null);
+    const data: unknown = JSON.parse(saved || "[]");
     if (!Array.isArray(data)) return [];
     const ids = new Set<number>();
     const lines: Line[] = [];
@@ -55,6 +57,7 @@ export function useShopCart() {
       if (lines.length) localStorage.setItem(key, JSON.stringify(lines));
       else localStorage.removeItem(key);
       if (key !== guestKey) localStorage.removeItem(guestKey);
+      localStorage.removeItem("flore-cart");
     } catch { /* Brauzer yaddaşı bağlı olsa da, cari seçim işləyir. */ }
   }, [key, stored.key, lines]);
 

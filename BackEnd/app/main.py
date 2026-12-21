@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from . import loyalty, models, order_flow, schemas
 from .bouquet import build_plan, refine_plan
 from .database import Base, SessionLocal, engine, get_db
-from .deps import get_current_user, get_optional_user
+from .deps import get_current_user, get_optional_user, require_admin
 from .migrate import ensure_columns
 from .pricing import (
     CATALOG,
@@ -282,6 +282,7 @@ def _ensure_can_login(db: Session, user: models.User) -> None:
 
 @app.post("/auth/register", response_model=schemas.TokenOut, status_code=201)
 def register(data: schemas.RegisterIn, request: Request, db: Session = Depends(get_db)):
+    _limit_requests(request, "auth", 15)
     _limit_requests(request, "register", 12)
     email = data.email.lower()
     if db.scalar(select(models.User).where(models.User.email == email)):
@@ -303,6 +304,7 @@ def register(data: schemas.RegisterIn, request: Request, db: Session = Depends(g
 
 @app.post("/auth/login", response_model=schemas.TokenOut)
 def login(data: schemas.LoginIn, request: Request, db: Session = Depends(get_db)):
+    _limit_requests(request, "auth", 15)
     host = request.client.host if request.client else ""
     support.rate_limit("login", f"{host}:{data.email.lower()}", 25)
     user = db.scalar(select(models.User).where(models.User.email == data.email.lower()))
@@ -585,9 +587,7 @@ def my_smart_orders(current_user: models.User = Depends(get_current_user), db: S
 
 
 @app.get("/admin/bouquet-orders")
-def admin_bouquet_orders(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not current_user.is_admin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bu əməliyyat yalnız əməkdaşlar üçündür")
+def admin_bouquet_orders(current_user: models.User = Depends(require_admin), db: Session = Depends(get_db)):
     plans = db.scalars(select(models.BouquetPlan).where(models.BouquetPlan.order_id.is_not(None)).order_by(models.BouquetPlan.updated_at.desc())).all()
     return [
         {
@@ -606,9 +606,7 @@ def admin_bouquet_orders(current_user: models.User = Depends(get_current_user), 
 
 
 @app.patch("/orders/{order_id}/status", response_model=schemas.OrderRequestOut)
-def update_order_status(order_id: int, data: schemas.OrderStatusIn, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not current_user.is_admin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bu əməliyyat yalnız əməkdaşlar üçündür")
+def update_order_status(order_id: int, data: schemas.OrderStatusIn, current_user: models.User = Depends(require_admin), db: Session = Depends(get_db)):
     order = db.get(models.Order, order_id)
     if not order:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sifariş tapılmadı")
