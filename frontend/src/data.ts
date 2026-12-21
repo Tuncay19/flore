@@ -15,12 +15,12 @@ const image = (name: string, extension = "jpg") => `/images/flowers/${name}.${ex
 export const moods: Mood[] = ["Romantik", "Minimal", "Zərif", "Parlaq", "Pastel", "Klassik", "Dramatik", "Yumşaq"];
 
 export const flowers: Flower[] = [
-  { id: 1, name: "Qızılgül", price: 4, image: image("qizilgul", "webp"), moods: ["Romantik", "Klassik", "Dramatik"], palette: "Çəhrayı", story: "Qızılgül bir çox mədəniyyətdə sevgi və qayğının ənənəvi rəmzi sayılır." },
-  { id: 2, name: "Lalə", price: 4, image: image("lale", "jpeg"), moods: ["Minimal", "Parlaq", "Pastel"], palette: "Narıncı", story: "Lalə sadə forması və təmiz silueti ilə bahar əhvalı yaradır." },
+  { id: 1, name: "Qızılgül", price: 4, image: image("qizilgul", "webp"), moods: ["Romantik", "Klassik", "Dramatik"], palette: "Qırmızı", story: "Qızılgül bir çox mədəniyyətdə sevgi və qayğının ənənəvi rəmzi sayılır." },
+  { id: 2, name: "Lalə", price: 4, image: image("lale", "jpeg"), moods: ["Minimal", "Parlaq", "Pastel"], palette: "Çəhrayı", story: "Lalə sadə forması və təmiz silueti ilə bahar əhvalı yaradır." },
   { id: 3, name: "Pion", price: 6, image: image("pion", "jpeg"), moods: ["Romantik", "Pastel", "Zərif"], palette: "Pudra çəhrayısı", story: "Pion dolğun ləçəklərinə görə bolluq və xoş niyyətlə əlaqələndirilir." },
   { id: 4, name: "Eustoma", price: 8, image: image("eustoma", "jpeg"), moods: ["Zərif", "Minimal", "Yumşaq"], palette: "Ağ", story: "Eustoma incə forması ilə sakit və zərif jestlər üçün seçilir." },
   { id: 5, name: "Qladiolus", price: 7, image: image("qladiolus", "jpeg"), moods: ["Dramatik", "Parlaq", "Klassik"], palette: "Çəhrayı", story: "Qladiolusun hündür, xəttvari forması kompozisiyaya ritm verir." },
-  { id: 6, name: "Zambaq", price: 8, image: image("zambaq"), moods: ["Klassik", "Zərif", "Yumşaq"], palette: "Ağ", story: "Zambaq təmiz xətləri ilə klassik gül kompozisiyalarında tez-tez istifadə olunur." },
+  { id: 6, name: "Zambaq", price: 8, image: image("zambaq"), moods: ["Klassik", "Zərif", "Yumşaq"], palette: "Çəhrayı", story: "Zambaq təmiz xətləri ilə klassik gül kompozisiyalarında tez-tez istifadə olunur." },
   { id: 7, name: "Yasəmən", price: 4, image: image("yasemen"), moods: ["Yumşaq", "Pastel", "Romantik"], palette: "Bənövşəyi", story: "Yasəmən bahar və nostalji hissi ilə bağlı ənənəvi assosiasiyalara malikdir." },
   { id: 8, name: "Gerbera", price: 5, image: image("gerbera"), moods: ["Parlaq", "Minimal", "Yumşaq"], palette: "Çəhrayı", story: "Gerberanın açıq forması enerjili və nikbin görünüş yaradır." },
   { id: 9, name: "Xrizantema", price: 9, image: image("xrizantema"), moods: ["Klassik", "Dramatik", "Parlaq"], palette: "Sarı", story: "Xrizantema müxtəlif mədəniyyətlərdə hörmət və qayğı ilə əlaqələndirilir." },

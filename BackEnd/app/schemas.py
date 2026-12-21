@@ -59,13 +59,6 @@ class ProfileUpdate(BaseModel):
     birth_date: date | None = None
 
 
-class ProfileUpdate(BaseModel):
-    full_name: str | None = Field(default=None, min_length=2, max_length=100)
-    phone: str | None = Field(default=None, max_length=30)
-    address: str | None = Field(default=None, max_length=255)
-    birth_date: date | None = None
-
-
 class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
@@ -247,23 +240,14 @@ class BouquetPlanOut(BaseModel):
     color_tone: str | None
     ribbon_color: str | None
     latest_instruction: str | None
-    preview_url: str | None
-    provider_status: str
     created_at: UtcDatetime
     updated_at: UtcDatetime
-
-
-class BouquetPreviewOut(BaseModel):
-    provider_status: str
-    preview_url: str | None
-    message: str
 
 
 class BouquetPlanVersionOut(BaseModel):
     id: int
     reason: str
     created_at: UtcDatetime
-    preview_url: str | None
     style: BouquetStyle
     shape: BouquetShape
     wrapping: BouquetWrapping

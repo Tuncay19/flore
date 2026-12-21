@@ -264,7 +264,7 @@ export function AuthModal({ open, close, onSession, registerCompany }: Props) {
         </div>
         <aside className="auth-floral" aria-hidden="true">
           <img src="/images/flowers/pion.jpeg" alt="" />
-          <div><span>Florè</span><b>Hər hədiyyənin<br />öz dili var.</b><em>BAKI · ÇİÇƏK ATELYELİESİ</em></div>
+          <div><span>Florè</span><b>Hər hədiyyənin<br />öz dili var.</b><em>BAKI · ÇİÇƏK ATELYESİ</em></div>
         </aside>
       </section>
     </div>

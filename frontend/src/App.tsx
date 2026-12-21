@@ -1,19 +1,20 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, CalendarDays, Check, ChevronRight, Clock3, Flower2, Heart, Menu, MessageCircle, Minus, Moon, Plus, Search, Send, ShoppingBag, Sparkles, Sun, Trash2, Truck, X } from "lucide-react";
 import { flowers, moods, type Flower, type Mood } from "./data";
 import { AuthModal, useAuth } from "./Auth";
 import { api, type User } from "./api";
 import { applyLocale, type Locale } from "./locale";
-import AdminDashboard from "./pages/AdminDashboard";
-import CompanyDashboard from "./pages/CompanyDashboard";
-import CompanyRegister from "./pages/CompanyRegister";
-import UserDashboard from "./pages/UserDashboard";
 import "./auth.css";
 import "./locale.css";
 import "./dashboards.css";
 import { StoreLabel, useAllFlowers } from "./stores";
 import "./stores.css";
 import "./catalog.css";
+
+const AdminDashboard = lazy(() => import("./pages/AdminDashboard"));
+const CompanyDashboard = lazy(() => import("./pages/CompanyDashboard"));
+const CompanyRegister = lazy(() => import("./pages/CompanyRegister"));
+const UserDashboard = lazy(() => import("./pages/UserDashboard"));
 
 type View = "home" | "catalog" | "services" | "decor" | "delivery" | "assistant" | "planner" | "favorites" | "loyalty" | "account" | "dashboard" | "checkout";
 type CartItem = Flower & { quantity: number };
@@ -48,7 +49,7 @@ function makeSuggestion(budget: number, mood?: Mood) {
 export default function App() {
   const requested = new URLSearchParams(window.location.search).get("view") as View | null;
   const [view, setView] = useState<View>(requested && validViews.includes(requested) ? requested : "home");
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartItem[]>(() => storage("flore-cart", []));
   const [favorites, setFavorites] = useState<number[]>(() => storage("flore-favorites", []));
   const [occasions, setOccasions] = useState<Occasion[]>(() => storage("flore-occasions", []));
   const [drawer, setDrawer] = useState(false);
@@ -67,8 +68,17 @@ export default function App() {
   const total = useMemo(() => cart.reduce((sum, item) => sum + item.price * item.quantity, 0), [cart]);
   const count = cart.reduce((sum, item) => sum + item.quantity, 0);
 
+  useEffect(() => localStorage.setItem("flore-cart", JSON.stringify(cart)), [cart]);
   useEffect(() => localStorage.setItem("flore-favorites", JSON.stringify(favorites)), [favorites]);
   useEffect(() => localStorage.setItem("flore-occasions", JSON.stringify(occasions)), [occasions]);
+  useEffect(() => {
+    const onPopState = () => {
+      const next = new URLSearchParams(window.location.search).get("view") as View | null;
+      setView(next && validViews.includes(next) ? next : "home");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
   useEffect(() => {
     document.documentElement.lang = locale;
     localStorage.setItem("flore-locale", locale);
@@ -82,6 +92,8 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("flore-theme", theme);
+    const themeMeta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (themeMeta) themeMeta.content = theme === "dark" ? "#1c1118" : "#f3f8ed";
   }, [theme]);
   useEffect(() => {
     if (!user) return;
@@ -90,7 +102,15 @@ export default function App() {
       .catch(() => undefined);
   }, [user]);
   const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(""), 2600); };
-  const go = (next: View) => { setView(next); setMenu(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const go = (next: View) => {
+    setView(next);
+    setMenu(false);
+    const url = new URL(window.location.href);
+    if (next === "home") url.searchParams.delete("view");
+    else url.searchParams.set("view", next);
+    if (url.toString() !== window.location.href) window.history.pushState({ view: next }, "", url);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const change = (flower: Flower, delta: number) => setCart((items) => {
     const current = items.find((item) => item.id === flower.id);
     if (!current && delta > 0) return [...items, { ...flower, quantity: 1 }];
@@ -117,10 +137,11 @@ export default function App() {
   const dismissSplash = () => setSplash(false);
 
   const accountRole = user?.role?.toLowerCase();
-  if (user?.is_admin || accountRole === "admin") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><AdminDashboard /></div>;
-  if (accountRole === "company") return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyDashboard /></div>;
-  if (view === "dashboard" && user) return <div className="dash-scope"><UserDashboard onBack={() => go("home")} initialTab={dashboardTab} />{toast && <div className="toast" role="status"><Check size={16}/>{toast}</div>}</div>;
-  if (companyRegisterOpen) return <div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyRegister onBack={() => { setCompanyRegisterOpen(false); window.scrollTo({ top: 0, behavior: "instant" }); }} /></div>;
+  const panelFallback = <div className="dash-scope" style={{ padding: "48px 24px", textAlign: "center" }}>Yüklənir…</div>;
+  if (user?.is_admin || accountRole === "admin") return <Suspense fallback={panelFallback}><div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><AdminDashboard /></div></Suspense>;
+  if (accountRole === "company") return <Suspense fallback={panelFallback}><div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyDashboard /></div></Suspense>;
+  if (view === "dashboard" && user) return <Suspense fallback={panelFallback}><div className="dash-scope"><UserDashboard onBack={() => go("home")} initialTab={dashboardTab} />{toast && <div className="toast" role="status"><Check size={16}/>{toast}</div>}</div></Suspense>;
+  if (companyRegisterOpen) return <Suspense fallback={panelFallback}><div className="dash-scope"><PanelThemeToggle theme={theme} setTheme={setTheme} /><CompanyRegister onBack={() => { setCompanyRegisterOpen(false); window.scrollTo({ top: 0, behavior: "instant" }); }} /></div></Suspense>;
 
   return <div className="app-shell">
     {splash && <Splash dismiss={dismissSplash} />}
@@ -137,7 +158,7 @@ export default function App() {
       {view === "favorites" && <Favorites favorites={favorites} change={change} toggleFavorite={toggleFavorite} go={go} />}
       {view === "loyalty" && <LoyaltyPage user={user} openAuth={openAuth} />}
       {view === "account" && <AccountPage user={user} openAuth={openAuth} go={go} />}
-      {view === "dashboard" && <div className="dash-scope"><UserDashboard onBack={() => go("home")} initialTab={dashboardTab} /></div>}
+      {view === "dashboard" && <Suspense fallback={panelFallback}><div className="dash-scope"><UserDashboard onBack={() => go("home")} initialTab={dashboardTab} /></div></Suspense>}
       {view === "checkout" && <Checkout cart={cart} total={total} change={change} go={go} user={user} complete={(order) => { setCart([]); notify(`Sorğu #${order.id} qeydə alındı.`); if (user) { setDashboardTab("orders"); go("dashboard"); } else go("home"); }} />}
     </main>
     {view === "catalog" && cart.length > 0 && !drawer && !menu && !authOpen && (
@@ -209,7 +230,7 @@ function Catalog({ cart, change, favorites, toggleFavorite, go }: { cart: CartIt
 }
 
 function FlowerCard({ flower, quantity, favorite, change, toggleFavorite }: { flower: Flower; quantity: number; favorite: boolean; change: (flower: Flower, delta: number) => void; toggleFavorite: (id: number) => void }) {
-  return <article className="flower-card"><div className="product-image"><img src={flower.image} alt={flower.name} loading="lazy"/><button className={favorite ? "heart active" : "heart"} onClick={() => toggleFavorite(flower.id)} aria-label={`${flower.name} sevimlilərə əlavə et`}><Heart size={18} fill={favorite ? "currentColor" : "none"}/></button>{flower.palette && <span>{flower.palette}</span>}</div><div className="product-detail"><div><h2>{flower.name}</h2><StoreLabel id={flower.id}/><p>{price(flower.price)} <span>/ ədəd</span></p></div><div className="counter"><button onClick={() => change(flower, -1)} aria-label={`${flower.name} sayını azalt`}><Minus size={15}/></button><b>{quantity}</b><button onClick={() => change(flower, 1)} aria-label={`${flower.name} səbətə əlavə et`}><Plus size={16}/></button></div></div>{flower.story && <p className="flower-story">{flower.story}</p>}</article>;
+  return <article className="flower-card"><div className="product-image"><img src={flower.image} alt={flower.name} loading="lazy"/><button className={favorite ? "heart active" : "heart"} onClick={() => toggleFavorite(flower.id)} aria-label={favorite ? `${flower.name} sevimlilərdən çıxar` : `${flower.name} sevimlilərə əlavə et`}><Heart size={18} fill={favorite ? "currentColor" : "none"}/></button>{flower.palette && <span>{flower.palette}</span>}</div><div className="product-detail"><div><h2>{flower.name}</h2><StoreLabel id={flower.id}/><p>{price(flower.price)} <span>/ ədəd</span></p></div><div className="counter"><button onClick={() => change(flower, -1)} aria-label={`${flower.name} sayını azalt`}><Minus size={15}/></button><b>{quantity}</b><button onClick={() => change(flower, 1)} aria-label={`${flower.name} səbətə əlavə et`}><Plus size={16}/></button></div></div>{flower.story && <p className="flower-story">{flower.story}</p>}</article>;
 }
 
 function Services({ go }: { go: (view: View) => void }) {
@@ -323,7 +344,7 @@ function AccountPage({ user, openAuth, go }: { user: User | null; openAuth: () =
   return <section className="account-page"><div className="account-hero"><div><p className="eyebrow">FLORÈ HESAB</p><h1>Salam,<br/><em>{user.full_name.split(" ")[0]}.</em></h1><p>Sənin üçün saxlanılan seçimlər, hədiyyə günləri və sifariş sorğuları.</p></div><div className="account-shortcuts"><button onClick={() => go("loyalty")}><span>Statusun</span><b>SILVER+</b><ArrowRight size={16}/></button><button onClick={() => go("favorites")}><span>Sevimlilər</span><b>Güllərə bax</b><ArrowRight size={16}/></button><button onClick={() => go("planner")}><span>Özəl günlər</span><b>Planla</b><ArrowRight size={16}/></button></div></div><div className="account-tabs"><button className={tab === "orders" ? "active" : ""} onClick={() => setTab("orders")}>Sifarişlər</button><button className={tab === "people" ? "active" : ""} onClick={() => setTab("people")}>Alıcılar</button><button className={tab === "plans" ? "active" : ""} onClick={() => setTab("plans")}>Abunəliklər</button></div>{tab === "orders" && <section className="account-panel"><div className="panel-title"><div><p className="eyebrow">SİFARİŞ SORĞULARI</p><h2>Gözləyən və keçmiş seçimlər</h2></div><button className="quiet-button" onClick={() => go("catalog")}>Yeni seçim <ArrowRight size={16}/></button></div>{orders.length ? <div className="order-list">{orders.map((order) => <article key={order.id}><span>#{order.id}</span><div><b>{order.status === "request" ? "Təsdiq gözləyir" : order.status === "confirmed" ? "Təsdiqləndi" : order.status === "completed" ? "Tamamlandı" : "Yeniləndi"}</b><small>{new Date(order.created_at).toLocaleDateString("az-AZ")}</small></div><strong>{minorPrice(order.total_minor)}</strong></article>)}</div> : <div className="account-empty"><ShoppingBag size={25}/><p>Hələ hesabına bağlı sifariş sorğusu yoxdur.</p></div>}</section>}{tab === "people" && <section className="account-panel people-panel"><div className="panel-title"><div><p className="eyebrow">SAXLANILMIŞ ALICILAR</p><h2>Növbəti hədiyyə üçün</h2></div></div><div className="people-grid"><form onSubmit={addPerson}><label>Ad, soyad<input name="name" required minLength={2} placeholder="Məsələn: Aysel Məmmədova"/></label><label>Telefon<input name="phone" type="tel" placeholder="+994 50 000 00 00"/></label><label>Ünvan<input name="address" placeholder="Rayon və ünvan"/></label><label>Sevdiyi güllər<input name="favorite_flowers" placeholder="Məsələn: pion, lalə"/></label><button className="primary">Alıcını yadda saxla <Check size={16}/></button></form><div className="people-list">{people.length ? people.map((person) => <article key={person.id}><div><b>{person.name}</b><p>{person.phone || "Telefon qeyd edilməyib"}</p>{person.favorite_flowers && <small>{person.favorite_flowers}</small>}</div><button onClick={() => removePerson(person.id)} aria-label={`${person.name} sil`}><Trash2 size={16}/></button></article>) : <div className="account-empty"><p>Hələ alıcı əlavə edilməyib.</p></div>}</div></div></section>}{tab === "plans" && <section className="account-panel subscription-panel"><p className="eyebrow">GÜL ABUNƏLİYİ</p><h2>Abunəlik üçün<br/><em>hazırlıq mərhələsi.</em></h2><p>Avtomatik təkrarlanan göndəriş və ödəniş hələ aktiv deyil. Bu funksiya yalnız etibarlı ödəniş provayderi və aydın istifadəçi icazəsi ilə açılacaq.</p><button className="quiet-button" onClick={() => go("planner")}>Özəl günlərə keç <ArrowRight size={16}/></button></section>}{message && <p className="account-message" role="alert">{message}</p>}</section>;
 }
 
-function Checkout({ cart, change, go, user, complete }: { cart: CartItem[]; total: number; change: (flower: Flower, delta: number) => void; go: (view: View) => void; user: User | null; complete: (order: Order) => void }) {
+function Checkout({ cart, total, change, go, user, complete }: { cart: CartItem[]; total: number; change: (flower: Flower, delta: number) => void; go: (view: View) => void; user: User | null; complete: (order: Order) => void }) {
   const [note, setNote] = useState(""); const [cardStyle, setCardStyle] = useState("rose");
   const [zone, setZone] = useState<DeliveryZone>(""); const [quote, setQuote] = useState<Quote | null>(null);
   const [quoteState, setQuoteState] = useState<"idle" | "loading" | "error">("idle"); const [message, setMessage] = useState(""); const [submitting, setSubmitting] = useState(false);
@@ -391,9 +412,9 @@ function Checkout({ cart, change, go, user, complete }: { cart: CartItem[]; tota
         <label>Ünvan<input name="address" aria-invalid={invalid === "address"} defaultValue={user?.address ?? ""} maxLength={255} required minLength={5} placeholder="Rayon, küçə, bina və mənzil"/>{invalid === "address" && <small role="alert" className="summary-error">{message}</small>}</label>
         <label>Çatdırılma ərazisi<select name="delivery_zone" aria-invalid={invalid === "delivery_zone"} value={zone} onChange={(event) => setZone(event.target.value as DeliveryZone)} required><option value="">Ərazini seçin</option><option value="central">Mərkəzi Bakı rayonları</option><option value="outer">Bakı ətrafı, Abşeron, Sumqayıt, Xırdalan</option></select>{invalid === "delivery_zone" && <small role="alert" className="summary-error">{message}</small>}</label><div className="two-input"><label>Tarix<input name="delivery_date" type="date"/></label>
         <label>Vaxt aralığı<select name="delivery_slot" defaultValue=""><option value="">Dəqiqləşdiriləcək</option><option>10:00–13:00</option><option>13:00–16:00</option><option>16:00–19:00</option></select></label></div><div className="delivery-unavailable"><Clock3 size={18}/><span><b>Vaxt aralığı ilkin seçimdir.</b> Sorğu qeydə alınır, yekun uyğunluğu Florè komandası təsdiqləyir.</span></div></section>
-      <section><h2>3. Təbrik kartı</h2><div className="card-styles">{["rose", "ivory", "night"].map((style) => <button className={cardStyle === style ? `note-card ${style} selected` : `note-card ${style}`} type="button" key={style} onClick={() => setCardStyle(style)} aria-label="Kart dizaynını seç">Florè</button>)}</div><label>Mesajın<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={180} placeholder="Qısa bir təbrik yazın"/></label></section></div>
+      <section><h2>3. Təbrik kartı</h2><div className="card-styles">{([["rose", "Gül"], ["ivory", "Fil dişi"], ["night", "Gecə"]] as const).map(([style, label]) => <button className={cardStyle === style ? `note-card ${style} selected` : `note-card ${style}`} type="button" key={style} onClick={() => setCardStyle(style)} aria-pressed={cardStyle === style} aria-label={`${label} kart dizaynını seç`}><span>Florè</span><small>{label}</small></button>)}</div><label>Mesajın<textarea value={note} onChange={(event) => setNote(event.target.value)} maxLength={180} placeholder="Qısa bir təbrik yazın"/></label></section></div>
     <aside className="order-summary"><p className="eyebrow">SİFARİŞ XÜLASƏSİ</p>{cart.map((item) => <div className="summary-item" key={item.id}><img src={item.image} alt={item.name}/><span><b>{item.name}</b><small>{price(item.price)} / ədəd</small></span><div className="summary-counter"><button type="button" disabled={submitting} onClick={() => change(item, -1)} aria-label={`${item.name} sayını azalt`}><Minus size={13}/></button><b>{item.quantity}</b><button type="button" disabled={submitting || item.quantity >= 99} onClick={() => change(item, 1)} aria-label={`${item.name} sayını artır`}><Plus size={13}/></button></div><strong>{price(item.price * item.quantity)}</strong></div>)}
-      <div className="price-breakdown"><span><i>Aralıq cəm</i><b>{quote ? minorPrice(quote.subtotal_minor) : "—"}</b></span><span><i>Çatdırılma</i><b>{quote ? minorPrice(quote.delivery_minor) : "Ərazi seçin"}</b></span>{quote?.discount_minor ? <span className="discount-line"><i>{quote.loyalty_label} endirimi ({quote.discount_percent}%)</i><b>−{minorPrice(quote.discount_minor)}</b></span> : null}</div><div className="summary-total"><span>Yekun</span><b>{quote ? minorPrice(quote.total_minor) : "—"}</b></div>{quoteState === "loading" && <p className="summary-note">Server məbləği hesablayır…</p>}{!invalid && message && <p className="summary-error" role="alert">{message}</p>}<fieldset><legend>Ödəniş</legend><label><input type="radio" name="payment" defaultChecked/> Çatdırılmada nağd / kartla</label><p>Onlayn ödəniş hələ aktiv deyil.</p></fieldset>{quoteState === "error"
+      <div className="price-breakdown"><span><i>Aralıq cəm</i><b>{quote ? minorPrice(quote.subtotal_minor) : price(total)}</b></span><span><i>Çatdırılma</i><b>{quote ? minorPrice(quote.delivery_minor) : "Ərazi seçin"}</b></span>{quote?.discount_minor ? <span className="discount-line"><i>{quote.loyalty_label} endirimi ({quote.discount_percent}%)</i><b>−{minorPrice(quote.discount_minor)}</b></span> : null}</div><div className="summary-total"><span>Yekun</span><b>{quote ? minorPrice(quote.total_minor) : price(total)}</b></div>{quoteState === "loading" && <p className="summary-note">Server məbləği hesablayır…</p>}{!invalid && message && <p className="summary-error" role="alert">{message}</p>}<fieldset><legend>Ödəniş</legend><label><input type="radio" name="payment" defaultChecked/> Çatdırılmada nağd / kartla</label><p>Onlayn ödəniş hələ aktiv deyil.</p></fieldset>{quoteState === "error"
         ? <button type="button" className="primary" onClick={() => setRetry((n) => n + 1)}>Qiyməti yenidən hesabla</button>
         : <button type="submit" className="primary" disabled={quoteState === "loading" || submitting}>
           {submitting ? "Sorğu göndərilir…" : quoteState === "loading" ? "Hesablanır…" : <>Sifarişi təsdiqlə <ArrowRight size={17}/></>}
@@ -401,7 +422,7 @@ function Checkout({ cart, change, go, user, complete }: { cart: CartItem[]; tota
 }
 
 function Cart({ drawer, close, cart, total, change, go }: { drawer: boolean; close: () => void; cart: CartItem[]; total: number; change: (flower: Flower, delta: number) => void; go: (view: View) => void }) {
-  return <><button className={drawer ? "cart-overlay open" : "cart-overlay"} onClick={close} aria-label="Səbəti bağla"/><aside className={drawer ? "cart-drawer open" : "cart-drawer"} inert={!drawer} aria-label="Səbət"><button className="drawer-close" onClick={close} aria-label="Səbəti bağla"><X/></button><p className="eyebrow">SƏBƏTİN</p><h2>Seçimin</h2>{cart.length ? <><div className="drawer-list">{cart.map((item) => <article key={item.id}><img src={item.image} alt={item.name}/><div><h3>{item.name}</h3><p>{price(item.price)} / ədəd</p><div className="mini-counter"><button onClick={() => change(item, -1)}><Minus size={13}/></button><b>{item.quantity}</b><button onClick={() => change(item, 1)}><Plus size={13}/></button></div></div><strong>{price(item.price * item.quantity)}</strong></article>)}</div><div className="drawer-total"><span>Cəmi</span><b>{price(total)}</b></div><button className="primary full" onClick={() => { close(); go("checkout"); }}>Sifarişi tamamla <ArrowRight size={17}/></button></> : <div className="drawer-empty"><ShoppingBag size={28}/><p>Səbətiniz hələ boşdur.</p></div>}</aside></>;
+  return <><button className={drawer ? "cart-overlay open" : "cart-overlay"} onClick={close} aria-label="Səbəti bağla"/><aside className={drawer ? "cart-drawer open" : "cart-drawer"} inert={!drawer} aria-label="Səbət"><button className="drawer-close" onClick={close} aria-label="Səbəti bağla"><X/></button><p className="eyebrow">SƏBƏTİN</p><h2>Seçimin</h2>{cart.length ? <><div className="drawer-list">{cart.map((item) => <article key={item.id}><img src={item.image} alt={item.name}/><div><h3>{item.name}</h3><p>{price(item.price)} / ədəd</p><div className="mini-counter"><button onClick={() => change(item, -1)} aria-label={`${item.name} sayını azalt`}><Minus size={13}/></button><b>{item.quantity}</b><button onClick={() => change(item, 1)} aria-label={`${item.name} sayını artır`}><Plus size={13}/></button></div></div><strong>{price(item.price * item.quantity)}</strong></article>)}</div><div className="drawer-total"><span>Cəmi</span><b>{price(total)}</b></div><button className="primary full" onClick={() => { close(); go("checkout"); }}>Sifarişi tamamla <ArrowRight size={17}/></button></> : <div className="drawer-empty"><ShoppingBag size={28}/><p>Səbətiniz hələ boşdur.</p></div>}</aside></>;
 }
 
 function Footer({ go, registerCompany }: { go: (view: View) => void; registerCompany: () => void }) { return <footer><div><button className="footer-brand" onClick={() => go("home")}>Florè</button><p>Gülləri öz zövqünlə seç, hadisəni öz dilinlə bəzə.</p></div><div><p className="footer-label">KƏŞF ET</p><button onClick={() => go("catalog")}>Güllər</button><button onClick={() => go("services")}>Xidmətlər</button><button onClick={() => go("decor")}>Dekor arxivi</button><button onClick={() => go("planner")}>Özəl günlər</button></div><div><p className="footer-label">MƏLUMAT</p><button onClick={() => go("delivery")}>Çatdırılma və ödəniş</button><button onClick={() => go("loyalty")}>Statuslar</button><button onClick={() => go("assistant")}>Süni intellekt köməkçisi</button><button onClick={registerCompany}>Şirkət kimi qoşul</button><p>Əlaqə və sosial hesablar biznes tərəfindən təsdiqləndikdə burada yerləşdiriləcək.</p></div><small>© {new Date().getFullYear()} Florè · Məxfilik və istifadə qaydaları konfiqurasiya mərhələsindədir.</small></footer>; }

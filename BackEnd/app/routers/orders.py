@@ -98,7 +98,7 @@ def my_orders(user: models.User = Depends(get_current_user), db: Session = Depen
 
 
 # Müştəri sifarişi yalnız bu statuslarda ləğv edə bilər (hazırlanmağa başlayandan sonra yox)
-CUSTOMER_CAN_CANCEL = {"new"}
+CUSTOMER_CAN_CANCEL = {"new", "request"}
 
 
 @router.post("/{order_id}/cancel", response_model=schemas.OrderOut)

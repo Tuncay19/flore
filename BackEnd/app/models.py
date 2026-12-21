@@ -1,10 +1,7 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from uuid import uuid4
 
-from datetime import date, datetime, timezone
-
 from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
-from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -22,9 +19,6 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
     phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     country_code: Mapped[str | None] = mapped_column(String(8), nullable=True)
-    birth_date: Mapped[str | None] = mapped_column(String(10), nullable=True)
-    address: Mapped[str | None] = mapped_column(String(255), nullable=True)
-    loyalty_level: Mapped[str] = mapped_column(String(20), default="silver")
     # Yalnız Google ilə daxil olanların parolu olmur
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     google_id: Mapped[str | None] = mapped_column(

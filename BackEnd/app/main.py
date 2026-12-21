@@ -2,8 +2,13 @@ import json
 import logging
 import os
 from collections import defaultdict, deque
+from pathlib import Path
 from time import monotonic
 from typing import Literal
+
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,7 +22,7 @@ from sqlalchemy.orm import Session
 from . import models, schemas
 from .bouquet import build_plan, refine_plan
 from .database import Base, SessionLocal, engine, get_db
-from .deps import get_current_user, get_optional_user
+from .deps import get_current_user, get_optional_user, require_admin
 from .pricing import CATALOG, CATALOG_BY_ID, LOYALTY_LEVELS, calculate_quote, loyalty_for, next_loyalty_level
 from .migrate import ensure_columns
 from .routers import admin, cart, catalog as catalog_router, companies, favorites, orders, stores
@@ -87,7 +92,7 @@ async def catch_unhandled_errors(request, call_next):
         return await call_next(request)
     except Exception:
         logging.getLogger("uvicorn.error").exception("Xəta: %s %s", request.method, request.url.path)
-        return JSONResponse({"detail": "Serverdə xəta baş verdi. Backend terminalına baxın."}, status_code=500)
+        return JSONResponse({"detail": "Serverdə gözlənilməz xəta baş verdi. Zəhmət olmasa, bir az sonra yenidən cəhd edin."}, status_code=500)
 
 app.add_middleware(
     CORSMiddleware,
@@ -119,29 +124,36 @@ app.mount(companies.PRODUCT_IMG_URL, StaticFiles(directory=companies.PRODUCT_IMG
 
 _assistant_requests: dict[str, deque[float]] = defaultdict(deque)
 _bouquet_requests: dict[str, deque[float]] = defaultdict(deque)
+_auth_requests: dict[str, deque[float]] = defaultdict(deque)
+_inquiry_requests: dict[str, deque[float]] = defaultdict(deque)
 
 
-def _check_assistant_rate_limit(request: Request) -> None:
+def _check_rate_limit(buckets: dict[str, deque[float]], request: Request, limit: int, message: str) -> None:
     address = request.client.host if request.client else "unknown"
-    bucket = _assistant_requests[address]
+    bucket = buckets[address]
     now = monotonic()
     while bucket and now - bucket[0] > 60:
         bucket.popleft()
-    if len(bucket) >= 12:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Çox sorğu göndərildi. Bir az sonra yenidən cəhd edin.")
+    if len(bucket) >= limit:
+        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, message)
     bucket.append(now)
+
+
+def _check_assistant_rate_limit(request: Request) -> None:
+    _check_rate_limit(_assistant_requests, request, 12, "Çox sorğu göndərildi. Bir az sonra yenidən cəhd edin.")
 
 
 def _check_bouquet_rate_limit(request: Request) -> None:
     """Limit bouquet planning and refinement requests."""
-    address = request.client.host if request.client else "unknown"
-    bucket = _bouquet_requests[address]
-    now = monotonic()
-    while bucket and now - bucket[0] > 60:
-        bucket.popleft()
-    if len(bucket) >= 8:
-        raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Buket studiyası üçün çox sorğu göndərildi. Bir az sonra yenidən cəhd edin.")
-    bucket.append(now)
+    _check_rate_limit(_bouquet_requests, request, 8, "Buket studiyası üçün çox sorğu göndərildi. Bir az sonra yenidən cəhd edin.")
+
+
+def _check_auth_rate_limit(request: Request) -> None:
+    _check_rate_limit(_auth_requests, request, 15, "Çox giriş cəhdi edildi. Zəhmət olmasa, bir dəqiqə sonra yenidən cəhd edin.")
+
+
+def _check_inquiry_rate_limit(request: Request) -> None:
+    _check_rate_limit(_inquiry_requests, request, 10, "Çox sorğu göndərildi. Bir az sonra yenidən cəhd edin.")
 
 
 def _normalise_bouquet_items(lines: list[schemas.BouquetItemIn], db: Session) -> list[dict[str, object]]:
@@ -272,7 +284,8 @@ def _ensure_can_login(db: Session, user: models.User) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Şirkət müraciəti rədd edilib")
 
 @app.post("/auth/register", response_model=schemas.TokenOut, status_code=201)
-def register(data: schemas.RegisterIn, db: Session = Depends(get_db)):
+def register(data: schemas.RegisterIn, request: Request, db: Session = Depends(get_db)):
+    _check_auth_rate_limit(request)
     email = data.email.lower()
     if db.scalar(select(models.User).where(models.User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Bu e-poçt artıq qeydiyyatdan keçib")
@@ -286,7 +299,8 @@ def register(data: schemas.RegisterIn, db: Session = Depends(get_db)):
 
 
 @app.post("/auth/login", response_model=schemas.TokenOut)
-def login(data: schemas.LoginIn, db: Session = Depends(get_db)):
+def login(data: schemas.LoginIn, request: Request, db: Session = Depends(get_db)):
+    _check_auth_rate_limit(request)
     user = db.scalar(select(models.User).where(models.User.email == data.email.lower()))
     if not user or not user.password_hash or not verify_password(data.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "E-poçt və ya parol yanlışdır")
@@ -559,9 +573,7 @@ def my_smart_orders(current_user: models.User = Depends(get_current_user), db: S
 
 
 @app.get("/admin/bouquet-orders")
-def admin_bouquet_orders(current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not current_user.is_admin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bu əməliyyat yalnız əməkdaşlar üçündür")
+def admin_bouquet_orders(current_user: models.User = Depends(require_admin), db: Session = Depends(get_db)):
     plans = db.scalars(select(models.BouquetPlan).where(models.BouquetPlan.order_id.is_not(None)).order_by(models.BouquetPlan.updated_at.desc())).all()
     return [
         {
@@ -580,9 +592,7 @@ def admin_bouquet_orders(current_user: models.User = Depends(get_current_user), 
 
 
 @app.patch("/orders/{order_id}/status", response_model=schemas.OrderRequestOut)
-def update_order_status(order_id: int, data: schemas.OrderStatusIn, current_user: models.User = Depends(get_current_user), db: Session = Depends(get_db)):
-    if not current_user.is_admin:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Bu əməliyyat yalnız əməkdaşlar üçündür")
+def update_order_status(order_id: int, data: schemas.OrderStatusIn, current_user: models.User = Depends(require_admin), db: Session = Depends(get_db)):
     order = db.get(models.Order, order_id)
     if not order:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sifariş tapılmadı")
@@ -662,7 +672,8 @@ def delete_occasion(occasion_id: int, current_user: models.User = Depends(get_cu
 # ----------------------- EVENT DECOR -------------------------
 
 @app.post("/decor-inquiries", response_model=schemas.DecorInquiryOut, status_code=201)
-def create_decor_inquiry(data: schemas.DecorInquiryIn, db: Session = Depends(get_db)):
+def create_decor_inquiry(data: schemas.DecorInquiryIn, request: Request, db: Session = Depends(get_db)):
+    _check_inquiry_rate_limit(request)
     inquiry = models.DecorInquiry(**data.model_dump(exclude={"image_keys"}), image_keys=json.dumps(data.image_keys, ensure_ascii=False))
     db.add(inquiry)
     db.commit()
