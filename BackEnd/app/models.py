@@ -114,6 +114,8 @@ class OrderItem(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     order_id: Mapped[int] = mapped_column(ForeignKey("orders.id"), index=True)
     product_id: Mapped[int | None] = mapped_column(ForeignKey("products.id"), nullable=True)
+    # Satıcı sifariş anında müəyyən edilir. Məhsulun sonradan dəyişməsi tarixçəni dəyişmir.
+    company_id: Mapped[int | None] = mapped_column(ForeignKey("companies.id", ondelete="SET NULL"), nullable=True)
     name: Mapped[str] = mapped_column(String(150))
     unit_price: Mapped[float] = mapped_column(Float)
     quantity: Mapped[int] = mapped_column()

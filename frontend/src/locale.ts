@@ -1,6 +1,23 @@
 export type Locale = "az" | "ru" | "en";
 
 const messages: Record<string, Record<Exclude<Locale, "az">, string>> = {
+  "Şirkət kimi qeydiyyat": { ru: "Регистрация компании", en: "Register a company" },
+  "Şirkət kimi qoşul": { ru: "Стать партнёром", en: "Become a partner" },
+  "Şirkət qeydiyyatı": { ru: "Регистрация компании", en: "Company registration" },
+  "Müraciət göndər": { ru: "Подать заявку", en: "Submit application" },
+  "Mağazaya qayıt": { ru: "Вернуться в магазин", en: "Return to store" },
+  "Sifarişi təsdiqlə": { ru: "Подтвердить заказ", en: "Confirm order" },
+  "Hesablanır…": { ru: "Идёт расчёт…", en: "Calculating…" },
+  "Qiyməti yenidən hesabla": { ru: "Пересчитать сумму", en: "Recalculate total" },
+  "Ad və soyadınızı daxil edin.": { ru: "Введите имя и фамилию.", en: "Enter your full name." },
+  "Telefon nömrənizi daxil edin.": { ru: "Введите номер телефона.", en: "Enter your phone number." },
+  "Alıcının adını daxil edin.": { ru: "Введите имя получателя.", en: "Enter the recipient’s name." },
+  "Çatdırılma ünvanını ətraflı yazın.": { ru: "Укажите полный адрес доставки.", en: "Enter the full delivery address." },
+  "Çatdırılma ərazisini seçin.": { ru: "Выберите зону доставки.", en: "Choose a delivery area." },
+  "Yenilə": { ru: "Обновить", en: "Refresh" },
+  "Daha əvvəlki sifarişlər": { ru: "Более ранние заказы", en: "Older orders" },
+  "Daha yeni sifarişlər": { ru: "Более новые заказы", en: "Newer orders" },
+  "Bütün sifarişlər": { ru: "Все заказы", en: "All orders" },
   "Güllər": { ru: "Цветы", en: "Flowers" }, "Xidmətlər": { ru: "Услуги", en: "Services" }, "Dekor": { ru: "Декор", en: "Decor" }, "Çatdırılma": { ru: "Доставка", en: "Delivery" },
   "Hesab": { ru: "Аккаунт", en: "Account" }, "Özəl günlər": { ru: "Особые даты", en: "Special dates" }, "Süni intellekt köməkçisi": { ru: "AI-помощник", en: "AI assistant" }, "Statuslar": { ru: "Статус и бонусы", en: "Loyalty" }, "Sevimlilər": { ru: "Избранное", en: "Favorites" }, "Daxil ol": { ru: "Войти", en: "Sign in" }, "Qeydiyyatdan keç": { ru: "Зарегистрироваться", en: "Create account" }, "Hesabdan çıx": { ru: "Выйти", en: "Sign out" }, "Səbəti aç": { ru: "Открыть корзину", en: "Open cart" }, "Menyunu aç": { ru: "Открыть меню", en: "Open menu" },
   "BAKI · FƏRDİ GÜL SEÇİMİ": { ru: "БАКУ · ВАШ ВЫБОР ЦВЕТОВ", en: "BAKU · YOUR FLOWER SELECTION" }, "Hədiyyə": { ru: "Подарок", en: "A gift" }, "hiss kimi.": { ru: "как чувство.", en: "that feels like you." }, "Gülləri seç, sayını özün müəyyən et.": { ru: "Выберите цветы и их количество.", en: "Choose your flowers and set the quantity." }, "Gülləri kəşf et": { ru: "Выбрать цветы", en: "Explore flowers" }, "Köməkçi ilə seç": { ru: "Выбрать с помощником", en: "Choose with assistant" }, "öz seçimin.": { ru: "твой выбор.", en: "your choice." }, "öz hekayən.": { ru: "твоя история.", en: "your story." }, "Hazır buket yox.": { ru: "Не готовый букет.", en: "Not a premade bouquet." }, "Sənin seçimin.": { ru: "Твой выбор.", en: "Made by you." }, "15 fərdi gül · miqdarı özün müəyyən et": { ru: "15 отдельных цветов · выберите количество", en: "15 individual flowers · choose your quantity" },

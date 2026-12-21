@@ -1,9 +1,11 @@
 import os
+from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 
-# Dersde SQLite kifayətdir. Sonra Postgres-ə keçmək üçün yalnız DATABASE_URL dəyişir.
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./flowershop.db")
+# Eyni backend müxtəlif iş qovluqlarından başladılanda da eyni sifarişlər açılır.
+DEFAULT_DB = Path(__file__).resolve().parents[1] / "flowershop.db"
+DATABASE_URL = os.getenv("DATABASE_URL") or f"sqlite:///{DEFAULT_DB.as_posix()}"
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 engine = create_engine(DATABASE_URL, connect_args=connect_args)

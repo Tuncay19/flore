@@ -1,4 +1,4 @@
-
+import { usePanelOrders } from "./usePanelOrders";
 import { useCallback, useEffect, useState } from "react";
 import {
   LayoutDashboard,
@@ -55,9 +55,12 @@ type AdminOrder = OrderOut & {
 
 const orderStatuses = [
   { id: "new", label: "Qəbul edildi" },
+  { id: "confirmed", label: "Təsdiqlənib" },
   { id: "preparing", label: "Hazırlanır" },
   { id: "delivering", label: "Yoldadır" },
   { id: "delivered", label: "Çatdırılıb" },
+  { id: "completed", label: "Tamamlanıb" },
+  { id: "refunded", label: "Məbləğ qaytarılıb" },
   { id: "cancelled", label: "Ləğv edilib" },
 ];
 
@@ -78,7 +81,7 @@ export default function AdminDashboard() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [orders, setOrders] = useState<AdminOrder[]>([]);
+  const { orders, setOrders, controls, empty } = usePanelOrders<AdminOrder>("/admin/orders", activeTab === "orders");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -89,22 +92,27 @@ export default function AdminDashboard() {
       api<Company[]>("/admin/companies", { token }),
       api<Stats>("/admin/stats", { token }),
       api<AdminUser[]>("/admin/users", { token }),
-      api<AdminOrder[]>("/admin/orders", { token }),
     ]);
-    const [c, st, u, o] = results;
+    const [c, st, u] = results;
 
     if (c.status === "fulfilled") setCompanies(c.value);
     if (st.status === "fulfilled") setStats(st.value);
     if (u.status === "fulfilled") setUsers(u.value);
-    if (o.status === "fulfilled") setOrders(o.value);
 
     const failed = results.find((r) => r.status === "rejected");
     setError(failed && failed.status === "rejected" ? errorMessage(failed.reason, t) : "");
   }, [token, t]);
 
   useEffect(() => {
+    if (activeTab === "orders") return;
     load();
-  }, [load]);
+    window.addEventListener("focus", load);
+    const timer = window.setInterval(() => { if (!document.hidden) load(); }, 20000);
+    return () => {
+      window.removeEventListener("focus", load);
+      window.clearInterval(timer);
+    };
+  }, [load, activeTab]);
 
   const updateStatus = async (
     id: number,
@@ -398,9 +406,9 @@ export default function AdminDashboard() {
 
           {activeTab === "orders" && (
             <div className="company-applications">
-              <h2>Bütün sifarişlər ({orders.length})</h2>
-
-              {orders.length === 0 ? (
+              <h2>Bütün sifarişlər</h2>
+              {controls}
+              {empty ? (
                 <p>Hələ sifariş yoxdur.</p>
               ) : (
                 orders.map((o) => (
@@ -415,13 +423,14 @@ export default function AdminDashboard() {
                           .join(", ")}
                       </p>
                       <p>
-                        {new Date(o.created_at).toLocaleString("az-AZ", { dateStyle: "medium", timeStyle: "short" })} ·{" "}
+                        {new Date(o.created_at).toLocaleString("az-AZ", { dateStyle: "short", timeStyle: "short" })} ·{" "}
                         {o.user_id ? "Qeydiyyatlı" : "Qonaq"}
                       </p>
+                      <p>{[o.phone, o.address].filter(Boolean).join(" · ")}</p>
                       <label className="dashboard-order-control">Sifarişin vəziyyəti
                         <select value={o.status} onChange={(event) => changeOrderStatus(o.id, event.target.value)}>
                           {orderStatuses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-                          {!orderStatuses.some((item) => item.id === o.status) && <option value={o.status}>{o.status}</option>}
+                          {!orderStatuses.some((item) => item.id === o.status) && <option value={o.status} disabled>{o.status === "request" ? "Sorğu qəbul edildi" : o.status}</option>}
                         </select>
                       </label>
                     </div>

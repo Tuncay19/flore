@@ -3,9 +3,11 @@ import binascii
 import re
 import uuid
 from pathlib import Path
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from .. import loyalty, models, schemas
@@ -111,6 +113,7 @@ def delete_company_account(db: Session, company: models.Company) -> None:
 
     for product in db.scalars(select(models.Product).where(models.Product.company_id == company.id)).all():
         delete_product_cascade(db, product)
+    db.execute(update(models.OrderItem).where(models.OrderItem.company_id == company.id).values(company_id=None))
     db.delete(company)
     db.flush()
 
@@ -156,7 +159,10 @@ def register_company(data: schemas.CompanyRegisterIn, db: Session = Depends(get_
     if db.scalar(select(models.User).where(models.User.email == email)):
         raise HTTPException(status.HTTP_409_CONFLICT, "Bu e-poçt artıq qeydiyyatdan keçib")
 
-    filename = save_document(data.document_data)
+    try:
+        filename = save_document(data.document_data)
+    except OSError as error:
+        raise HTTPException(503, "Sənədi saxlamaq mümkün olmadı. Bir az sonra yenidən cəhd edin.") from error
     try:
         user = models.User(
             full_name=data.company_name.strip(),
@@ -181,9 +187,11 @@ def register_company(data: schemas.CompanyRegisterIn, db: Session = Depends(get_
             )
         )
         db.commit()
-    except Exception:
+    except Exception as error:
         db.rollback()
-        (UPLOAD_DIR / filename).unlink(missing_ok=True)  # yetim fayl qalmasın
+        (UPLOAD_DIR / filename).unlink(missing_ok=True)
+        if isinstance(error, IntegrityError) and db.scalar(select(models.User.id).where(models.User.email == email)):
+            raise HTTPException(409, "Bu e-poçt artıq qeydiyyatdan keçib") from error
         raise
     return schemas.MessageOut(message="Müraciətiniz qəbul edildi. Admin təsdiqindən sonra daxil ola bilərsiniz.")
 
@@ -274,19 +282,8 @@ def delete_product(
 
 
 # ---------------- Şirkətin sifarişləri ----------------
-def _owners(db: Session, orders: list[models.Order]) -> dict[int, int | None]:
-    """sifariş sətirlərindəki məhsul id -> məhsulun sahibi olan şirkətin id-si (saytın öz gülləri: None)."""
-    ids = {i.product_id for o in orders for i in o.items if i.product_id}
-    if not ids:
-        return {}
-    rows = db.scalars(select(models.Product).where(models.Product.id.in_(ids))).all()
-    return {p.id: p.company_id for p in rows}
-
-
-def _company_order_out(
-    order: models.Order, owner: dict[int, int | None], company: models.Company
-) -> schemas.CompanyOrderOut:
-    mine = [i for i in order.items if owner.get(i.product_id) == company.id]
+def _company_order_out(order: models.Order, company: models.Company) -> schemas.CompanyOrderOut:
+    mine = [item for item in order.items if item.company_id == company.id]
     return schemas.CompanyOrderOut(
         id=order.id,
         created_at=order.created_at,
@@ -305,21 +302,24 @@ def _company_order_out(
 
 
 @router.get("/me/orders", response_model=list[schemas.CompanyOrderOut])
-def my_company_orders(company: models.Company = Depends(require_company), db: Session = Depends(get_db)):
+def my_company_orders(
+    company: models.Company = Depends(require_company),
+    db: Session = Depends(get_db),
+    before_id: Annotated[int | None, Query(gt=0)] = None,
+    limit: Annotated[int, Query(ge=1, le=300)] = 300,
+):
     """Şirkətin məhsullarını ehtiva edən sifarişlər (yalnız şirkətin öz sətirləri göstərilir)."""
     stmt = (
         select(models.Order)
-        .join(models.OrderItem, models.OrderItem.order_id == models.Order.id)
-        .join(models.Product, models.Product.id == models.OrderItem.product_id)
-        .where(models.Product.company_id == company.id)
+        .where(models.Order.items.any(models.OrderItem.company_id == company.id))
         .options(selectinload(models.Order.items))
-        .distinct()
         .order_by(models.Order.id.desc())
-        .limit(300)
+        .limit(limit)
     )
+    if before_id is not None:
+        stmt = stmt.where(models.Order.id < before_id)
     orders = list(db.scalars(stmt).unique().all())
-    owner = _owners(db, orders)
-    return [_company_order_out(o, owner, company) for o in orders]
+    return [_company_order_out(o, company) for o in orders]
 
 
 # Ləğv və ya geri qaytarılmış sifariş satış sayılmır (admin panelindəki gəlirlə eyni məntiq)
@@ -332,16 +332,15 @@ def my_company_stats(company: models.Company = Depends(require_company), db: Ses
     rows = db.execute(
         select(models.Order, models.OrderItem)
         .join(models.OrderItem, models.OrderItem.order_id == models.Order.id)
-        .join(models.Product, models.Product.id == models.OrderItem.product_id)
-        .where(models.Product.company_id == company.id, models.Order.status.not_in(NOT_SOLD))
+        .where(models.OrderItem.company_id == company.id, models.Order.status.not_in(NOT_SOLD))
         .order_by(models.Order.id.desc(), models.OrderItem.id)
     ).all()
 
-    by_product: dict[int, dict] = {}
+    by_product: dict[int | str, dict] = {}
     sales: list[schemas.SaleOut] = []
     for order, item in rows:
         line = round(item.unit_price * item.quantity, 2)
-        row = by_product.setdefault(item.product_id, {"name": item.name, "quantity": 0, "revenue": 0.0})
+        row = by_product.setdefault(item.product_id or item.name, {"name": item.name, "quantity": 0, "revenue": 0.0})
         row["quantity"] += item.quantity
         row["revenue"] += line
         sales.append(
@@ -373,10 +372,9 @@ def update_company_order(
     order = db.scalar(
         select(models.Order).options(selectinload(models.Order.items)).where(models.Order.id == order_id)
     )
-    owner = _owners(db, [order]) if order else {}
-    if order is None or not any(owner.get(i.product_id) == company.id for i in order.items):
+    if order is None or not any(i.company_id == company.id for i in order.items):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Sifariş tapılmadı")
-    if any(owner.get(i.product_id) != company.id for i in order.items):
+    if any(i.company_id != company.id for i in order.items):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, "Bu sifarişdə başqa məhsullar da var, statusu admin dəyişir"
         )
@@ -386,4 +384,4 @@ def update_company_order(
     order.status = data.status
     db.commit()
     db.refresh(order)
-    return _company_order_out(order, owner, company)
+    return _company_order_out(order, company)

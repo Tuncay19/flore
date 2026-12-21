@@ -59,7 +59,7 @@ def _rebuild_orders_if_old(engine: Engine) -> None:
 
     # loyalty_level, discount_percent, selected_color aşağıdakı ALTER ilə əlavə olunur, burada tələb olunmur
     need_orders = {c.name for c in models.Order.__table__.columns} - {"loyalty_level", "discount_percent"}
-    need_items = {c.name for c in models.OrderItem.__table__.columns} - {"selected_color"}
+    need_items = {c.name for c in models.OrderItem.__table__.columns} - {"selected_color", "company_id"}
 
     orders, items = _columns(engine, "orders"), _columns(engine, "order_items")
     bad_orders = orders is not None and not need_orders <= orders
@@ -132,6 +132,21 @@ def _retire_bouquet_image_columns(engine: Engine) -> None:
                 conn.execute(text(f"ALTER TABLE bouquet_plans DROP COLUMN {column}"))
 
 
+def _record_order_sellers(engine: Engine) -> None:
+    """Yalnız ilk keçiddə mövcud sifarişləri məhsulun məlum satıcısına bağla."""
+    columns = _columns(engine, "order_items")
+    if not columns or "company_id" in columns:
+        return
+    with engine.begin() as conn:
+        conn.execute(text(
+            "ALTER TABLE order_items ADD COLUMN company_id INTEGER REFERENCES companies(id) ON DELETE SET NULL"
+        ))
+        conn.execute(text(
+            "UPDATE order_items SET company_id = (SELECT company_id FROM products "
+            "WHERE products.id = order_items.product_id) WHERE product_id IS NOT NULL"
+        ))
+
+
 def ensure_columns(engine: Engine) -> None:
     _retire_bouquet_image_columns(engine)
     _rebuild_orders_if_old(engine)
@@ -146,3 +161,4 @@ def ensure_columns(engine: Engine) -> None:
                 if name not in existing:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
     _migrate_company_products(engine)  # products.company_id artıq əlavə olunub
+    _record_order_sellers(engine)

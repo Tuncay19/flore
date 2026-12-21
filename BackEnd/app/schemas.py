@@ -1,5 +1,4 @@
-from datetime import timezone
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from typing import Annotated, Any, Literal
 
 from pydantic import AfterValidator, BaseModel, EmailStr, Field, field_validator, model_validator
@@ -167,7 +166,7 @@ class QuoteItemOut(QuoteItemIn):
 
 
 class QuoteIn(BaseModel):
-    items: list[QuoteItemIn] = Field(min_length=1, max_length=15)
+    items: list[QuoteItemIn] = Field(min_length=1, max_length=50)
     delivery_zone: Literal["central", "outer"]
 
 
@@ -183,10 +182,15 @@ class QuoteOut(BaseModel):
 
 
 class OrderRequestIn(QuoteIn):
+    @field_validator("contact_name", "phone", "recipient_name", "address", mode="before")
+    @classmethod
+    def trim_contact(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
     contact_name: str = Field(min_length=2, max_length=100)
     phone: str = Field(min_length=5, max_length=30)
     recipient_name: str = Field(min_length=2, max_length=100)
-    address: str = Field(min_length=5, max_length=300)
+    address: str = Field(min_length=5, max_length=255)
     delivery_date: str | None = Field(default=None, max_length=10)
     delivery_slot: str | None = Field(default=None, max_length=40)
     note: str | None = Field(default=None, max_length=180)
@@ -375,6 +379,18 @@ SECTORS = Literal["flowers", "gifts", "decor", "other"]
 
 
 class CompanyRegisterIn(BaseModel):
+    @field_validator("company_name", "email", "phone", "address", "document_name", mode="before")
+    @classmethod
+    def trim_fields(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("password")
+    @classmethod
+    def check_password_size(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Şifrə 72 baytdan uzun ola bilməz.")
+        return value
+
     company_name: str = Field(min_length=2, max_length=100)
     email: EmailStr
     phone: str = Field(min_length=5, max_length=30)

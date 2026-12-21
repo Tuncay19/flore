@@ -1,16 +1,50 @@
-/* Məhsul kartında mağaza (satıcı) adı */
-.store-name {
-  display: block;
-  margin-top: 6px;
-  font-size: 12px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--wine);
-  opacity: 0.85;
+/* Mağazanın adı stores.css-də, sifarişə keçid burada tərtib edilir. */
+.catalog-checkout-float {
+  position: fixed;
+  z-index: 19;
+  right: clamp(16px, 4vw, 56px);
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 54px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px;
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: 999px;
+  color: white;
+  background: var(--wine-solid);
+  font-size: 15px;
+  font-weight: 700;
+  box-shadow: 0 10px 28px rgba(60, 0, 29, .24);
+  transition: transform .2s, background .2s;
 }
-
-/* Kataloqda səbət doludursa sifarişə keçid düyməsi */
-.catalog-checkout-float { position:fixed;z-index:19;right:clamp(18px,4vw,56px);bottom:25px;display:flex;align-items:center;gap:9px;border:0;background:var(--wine-dark);color:#fff;padding:14px 16px;box-shadow:0 16px 38px rgba(60,0,29,.28);font-size:12px;font-weight:800;cursor:pointer;transition:transform .25s,box-shadow .25s }
-.catalog-checkout-float:hover { transform:translateY(-3px);box-shadow:0 21px 44px rgba(60,0,29,.36) }
-.catalog-checkout-float b { padding:4px 7px;background:#f2cbd4;color:var(--wine);font-size:9px;letter-spacing:.04em }
-@media(max-width:700px){ .catalog-checkout-float { right:14px;bottom:15px;padding:12px } .catalog-checkout-float b { display:none } }
+.catalog-checkout-float b {
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: #582538;
+  background: #f9e2e8;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.catalog-checkout-float:hover { background: var(--wine-hover); transform: translateY(-2px); }
+.checkout-fields [aria-invalid="true"] { outline: 2px solid var(--error); outline-offset: 2px; }
+.checkout-fields :is(input,select) { scroll-margin-top: 110px; }
+.checkout-fields .summary-error { display: block; font-size: 14px; margin-top: 6px; color: var(--error); }
+.app-shell:has(.catalog-checkout-float) footer { padding-bottom: calc(105px + env(safe-area-inset-bottom)); }
+@media (max-width: 600px) {
+  .catalog-checkout-float {
+    inset-inline: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    max-width: none;
+    padding-inline: 12px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .catalog-checkout-float svg:first-child { display: none; }
+  .catalog-checkout-float b { font-size: 12px; padding-inline: 7px; }
+}
+@media (max-width: 1160px) {
+  .checkout-grid .order-summary { order: 0; position: static; }
+}

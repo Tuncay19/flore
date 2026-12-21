@@ -547,9 +547,6 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.dash-scope .company-upload-area input {
-  display: none;
-}
 .dash-scope .company-document-selected {
   display: flex;
   align-items: center;
@@ -928,6 +925,7 @@
   color: var(--muted);
 }
 .dash-scope .user-favorite-card > button {
+  display: block;
   position: absolute;
   top: 10px;
   right: 10px;
@@ -1268,6 +1266,7 @@
   grid-column: 1 / -1;
 }
 .dash-scope .company-upload-area {
+  position: relative;
   min-height: 110px;
   padding: 20px;
   border: 1px dashed #c77a98;
@@ -1285,8 +1284,29 @@
   overflow-wrap: anywhere;
 }
 .dash-scope .company-upload-area input[type="file"] {
-  display: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
+.dash-scope .company-upload-area:focus-within { outline: 2px solid var(--wine); outline-offset: 3px; }
+.dash-scope .company-sent { color: var(--success); text-align: center; }
+.dash-scope .company-register-message { color: var(--error); }
+.company-register-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 18px;
+  padding: 5px 0;
+  border: none;
+  background: transparent;
+  color: var(--wine);
+  font-size: 15px;
+  font-weight: 700;
+}
+.company-register-link:hover { text-decoration: underline; }
 .dash-scope .company-document-selected {
   grid-column: 1 / -1;
   display: flex;
@@ -1577,7 +1597,7 @@
   .dash-scope .admin-main,
   .dash-scope .company-content { width: calc(100% - 230px); padding: 30px 25px; }
 }
-@media (max-width: 760px) {
+@media (max-width: 768px) {
   .dash-scope .admin-dashboard,
   .dash-scope .company-dashboard { display: block; }
   .dash-scope .admin-sidebar,
@@ -1587,11 +1607,17 @@
   .dash-scope .company-sidebar > h2 { margin: 0; font-size: 38px; }
   .dash-scope .admin-brand span,
   .dash-scope .company-sidebar > p { margin: 0; }
-  .dash-scope .admin-sidebar nav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; padding: 5px 0 1px; }
+  .dash-scope .admin-sidebar nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+    padding: 5px 0 1px;
+  }
+  .dash-scope .company-sidebar { flex-direction: row; flex-wrap: wrap; gap: 6px; }
+  .dash-scope .company-sidebar > :is(h2, p) { width: 100%; }
   .dash-scope .admin-sidebar nav button,
   .dash-scope .company-sidebar > button { flex: 0 0 auto; min-height: 40px; padding: 0 12px; white-space: nowrap; font-size: 13px; }
   .dash-scope .admin-sidebar .admin-logout,
-  .dash-scope .company-sidebar > button:last-child { margin: 8px 0 0; padding-top: 8px; border-top: 0; }
+  .dash-scope .company-sidebar > button:last-child { margin: 0; padding-top: 0; border-top: 0; }
   .dash-scope .admin-main,
   .dash-scope .company-content { width: 100%; padding: 24px 18px 40px; }
   .dash-scope .admin-main header,
@@ -1930,3 +1956,18 @@
 .dash-scope .sales-table { width: 100%; border-collapse: collapse; font-size: 13px; white-space: nowrap; }
 .dash-scope .sales-table th, .dash-scope .sales-table td { padding: 12px 16px; text-align: left; border-bottom: 1px solid #29151e1f; }
 .dash-scope .sales-table th { color: var(--wine); font-weight: 600; }
+
+.dash-scope .company-upload-area, .dash-scope .dashboard-order, .dash-scope .admin-order-card { overflow-wrap: anywhere; }
+.panel-order-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-block: 14px; }
+.panel-order-controls button {
+  min-height: 42px;
+  padding: 8px 16px;
+  color: var(--wine);
+  background: var(--blush);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  font-weight: 600;
+}
+.panel-order-controls button:hover { color: white; background: var(--wine-solid); }
+.panel-order-controls button:disabled { opacity: .65; cursor: wait; }
+.panel-order-controls ~ [role="alert"] { color: var(--error); }

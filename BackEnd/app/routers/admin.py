@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import FileResponse
@@ -98,13 +98,19 @@ def list_users(db: Session = Depends(get_db)):
 
 
 @router.get("/orders", response_model=list[schemas.AdminOrderOut])
-def list_orders(db: Session = Depends(get_db)):
+def list_orders(
+    db: Session = Depends(get_db),
+    before_id: Annotated[int | None, Query(gt=0)] = None,
+    limit: Annotated[int, Query(ge=1, le=300)] = 300,
+):
     stmt = (
         select(models.Order)
         .options(selectinload(models.Order.items))
         .order_by(models.Order.id.desc())
-        .limit(300)
+        .limit(limit)
     )
+    if before_id is not None:
+        stmt = stmt.where(models.Order.id < before_id)
     return [schemas.AdminOrderOut.model_validate(o, from_attributes=True) for o in db.scalars(stmt).all()]
 
 

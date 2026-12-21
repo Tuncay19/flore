@@ -1,7 +1,7 @@
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Building2, ArrowLeft, FileCheck, Upload } from "lucide-react";
-import { api } from "../api";
+import { api, ApiError } from "../api";
 import { errorMessage, useLang } from "../i18n";
 
 export default function CompanyRegister({
@@ -15,6 +15,7 @@ export default function CompanyRegister({
   const [address, setAddress] = useState("");
   const [sector, setSector] = useState("");
   const [password, setPassword] = useState("");
+  const fileInput = useRef<HTMLInputElement>(null);
   const [document, setDocument] = useState<File | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -25,19 +26,36 @@ export default function CompanyRegister({
     new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.onload = () => resolve(String(reader.result));
-      reader.onerror = () => reject(new Error("read"));
+      reader.onerror = () => reject(new Error("Sənədi oxumaq mümkün olmadı. Faylı yenidən seçin."));
       reader.readAsDataURL(file);
     });
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
 
-    if (!document) {
-      setMessage("Zəhmət olmasa şirkət sənədini seçin.");
+    if (busy || sent) return;
+    const fields = [
+      [companyName, 2, "Şirkətin adını daxil edin."],
+      [phone, 5, "Telefon nömrəsini daxil edin."],
+      [address, 3, "Şirkətin ünvanını daxil edin."],
+    ] as const;
+    for (const [value, length, error] of fields) {
+      if (value.trim().length < length) { setMessage(error); return; }
+    }
+    if (new TextEncoder().encode(password).length > 72) {
+      setMessage("Şifrə 72 baytdan uzun ola bilməz. Daha qısa şifrə seçin.");
+      return;
+    }
+    if (!document || !document.size) {
+      fileInput.current?.focus();
+      setMessage(document ? "Fayl boşdur və ya oxunmur. Başqa sənəd seçin." : "Zəhmət olmasa şirkət sənədini seçin.");
       return;
     }
 
-    if (!["application/pdf", "image/jpeg", "image/png"].includes(document.type)) {
+    const extension = document.name.split(".").pop()?.toLowerCase() ?? "";
+    const types: Record<string, string> = { pdf: "application/pdf", jpeg: "image/jpeg", jpg: "image/jpeg", png: "image/png" };
+    const mime = document.type && document.type !== "application/octet-stream" ? document.type : types[extension];
+    if (!Object.values(types).includes(mime)) {
       setMessage("Sənəd PDF, JPG və ya PNG formatında olmalıdır.");
       return;
     }
@@ -60,15 +78,20 @@ export default function CompanyRegister({
           address: address.trim(),
           sector,
           password,
-          document_name: document.name,
-          document_data: await readAsDataUrl(document),
+          document_name: document.name.length <= 150 ? document.name : document.name.slice(-150),
+          document_data: (await readAsDataUrl(document)).replace(/^data:[^;]*;/, `data:${mime};`),
         },
       });
 
+      setPassword("");
       setSent(true);
       setMessage(res.message);
     } catch (err) {
-      setMessage(errorMessage(err, t));
+      setMessage(err instanceof ApiError && err.status === 409
+        ? "Bu e-poçtla artıq hesab var. Şirkət üçün başqa e-poçt seçin və ya mövcud hesaba daxil olun."
+        : err instanceof ApiError && err.status === 413
+          ? "Sənəd serverin icazə verdiyi ölçüdən böyükdür. Daha kiçik fayl seçin."
+          : err instanceof Error && !(err instanceof ApiError) ? err.message : errorMessage(err, t));
     } finally {
       setBusy(false);
     }
@@ -91,10 +114,16 @@ export default function CompanyRegister({
           müştərilərə təqdim edin.
         </p>
 
-        <form onSubmit={handleSubmit}>
+        {sent ? <div className="company-sent" role="status">
+          <FileCheck size={28} />
+          <p>{message}</p>
+          <button type="button" className="company-register-submit" onClick={onBack}>Mağazaya qayıt</button>
+        </div> : <form onSubmit={handleSubmit} onChange={() => setMessage("")}>
           <label>
             Şirkətin adı
             <input
+              maxLength={100}
+              autoComplete="organization"
               value={companyName}
               onChange={(e) => setCompanyName(e.target.value)}
               placeholder="Şirkətinizin adı"
@@ -117,6 +146,7 @@ export default function CompanyRegister({
             Telefon
             <input
               type="tel"
+              maxLength={30}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+994..."
@@ -127,6 +157,7 @@ export default function CompanyRegister({
           <label>
             Şirkətin ünvanı
             <input
+              maxLength={255}
               value={address}
               onChange={(e) => setAddress(e.target.value)}
               placeholder="Şəhər, küçə və ünvan"
@@ -153,6 +184,7 @@ export default function CompanyRegister({
             Şifrə
             <input
               type="password"
+              autoComplete="new-password"
               minLength={8}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -166,18 +198,20 @@ export default function CompanyRegister({
             <span className="company-upload-area">
               <Upload size={23} />
               {document ? document.name : "Sənəd seçmək üçün klikləyin"}
+              <small>PDF, JPG və ya PNG · ən çox 3 MB</small>
               <input
+                ref={fileInput}
                 type="file"
                 accept=".pdf,.jpg,.jpeg,.png"
                 onChange={(e) =>
                   setDocument(e.target.files?.[0] || null)
                 }
-                required
+                aria-required="true"
               />
             </span>
           </label>
 
-          {document && (
+          {document && document.size > 0 && (
             <p className="company-document-selected">
               <FileCheck size={18} />
               Sənəd seçildi
@@ -187,15 +221,15 @@ export default function CompanyRegister({
           <button
             type="submit"
             className="company-register-submit"
-            disabled={busy || sent}
+            disabled={busy}
           >
-            {busy ? "Göndərilir..." : sent ? "Göndərildi" : "Müraciət göndər"}
+            {busy ? "Göndərilir..." : "Müraciət göndər"}
           </button>
 
           {message && (
-            <p className="company-register-message">{message}</p>
+            <p className="company-register-message" role="alert">{message}</p>
           )}
-        </form>
+        </form>}
 
         <p className="company-register-note">
           Qeydiyyatdan sonra müraciətiniz admin tərəfindən yoxlanılacaq.

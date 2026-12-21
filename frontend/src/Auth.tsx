@@ -62,7 +62,7 @@ type Tab = "login" | "register";
 type FieldName = "full_name" | "email" | "phone" | "password" | "password_confirm";
 type FieldErrors = Partial<Record<FieldName, string>>;
 type Message = { tone: "error" | "success"; text: string } | null;
-type Props = { open: boolean; close: () => void; onSession: (session: TokenOut) => void };
+type Props = { open: boolean; close: () => void; onSession: (session: TokenOut) => void; registerCompany?: () => void };
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -76,7 +76,7 @@ function validate(tab: Tab, data: Record<string, string>): FieldErrors {
   return errors;
 }
 
-export function AuthModal({ open, close, onSession }: Props) {
+export function AuthModal({ open, close, onSession, registerCompany }: Props) {
   const [tab, setTab] = useState<Tab>("login");
   const [message, setMessage] = useState<Message>(null);
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -176,6 +176,7 @@ export function AuthModal({ open, close, onSession }: Props) {
     }
     delete data.password_confirm;
     if (!data.phone) delete data.phone;
+    if (!data.birth_date) delete data.birth_date;
 
     setBusy(true);
     setMessage(null);
@@ -191,7 +192,7 @@ export function AuthModal({ open, close, onSession }: Props) {
         requestClose();
       }, 650);
     } catch (error) {
-      setMessage({ tone: "error", text: error instanceof Error ? error.message : "Hazırda əməliyyatı tamamlamaq olmur." });
+      setMessage({ tone: "error", text: (error instanceof Error && error.message) || "Hazırda əməliyyatı tamamlamaq olmur." });
       setBusy(false);
     }
   }
@@ -224,6 +225,11 @@ export function AuthModal({ open, close, onSession }: Props) {
             <button id="login-tab" type="button" role="tab" aria-selected={tab === "login"} aria-controls="auth-form" className={tab === "login" ? "active" : ""} onClick={() => switchTab("login")}>Giriş</button>
             <button id="register-tab" type="button" role="tab" aria-selected={tab === "register"} aria-controls="auth-form" className={tab === "register" ? "active" : ""} onClick={() => switchTab("register")}>Qeydiyyat</button>
           </div>
+
+          {registerCompany && <button className="company-register-link" type="button" disabled={busy}
+            onClick={() => { requestClose(); registerCompany(); }}>
+            Şirkət kimi qeydiyyat <ArrowUpRight size={16} />
+          </button>}
 
           <form id="auth-form" key={tab} onSubmit={submit} noValidate aria-labelledby={tab === "login" ? "login-tab" : "register-tab"}>
             {tab === "register" && <label>Ad, soyad

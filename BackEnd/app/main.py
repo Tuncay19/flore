@@ -522,7 +522,7 @@ def create_order_request(data: schemas.OrderRequestIn, current_user: models.User
         receiver_name=data.recipient_name.strip(), receiver_phone=data.phone.strip(), payment_method="cash",
         delivery_zone=data.delivery_zone, delivery_date=data.delivery_date, delivery_slot=data.delivery_slot,
         note=data.note.strip() if data.note else None, card_style=data.card_style,
-        subtotal=quote["subtotal_minor"] / 100, discount=quote["discount_minor"] / 100,
+        subtotal=quote["subtotal_minor"] / 100, discount=quote["discount_minor"] / 100, discount_percent=quote["discount_percent"],
         total=quote["total_minor"] / 100, subtotal_minor=quote["subtotal_minor"],
         delivery_minor=quote["delivery_minor"], discount_minor=quote["discount_minor"], total_minor=quote["total_minor"],
         loyalty_level=quote["loyalty_label"], status="request",
@@ -539,8 +539,15 @@ def create_order_request(data: schemas.OrderRequestIn, current_user: models.User
             raise HTTPException(status.HTTP_409_CONFLICT, "Buket planındakı gül siyahısı səbətdəki seçimlə eyni deyil. Studiyada planı yeniləyin.")
         bouquet_plan.order_id = order.id
         order.bouquet_plan_id = bouquet_plan.id
+    sellers = dict(db.execute(
+        select(models.Product.id, models.Product.company_id)
+        .where(models.Product.id.in_([line["product_id"] for line in quote["items"]]))
+    ).all())
     for line in quote["items"]:
-        db.add(models.OrderItem(order_id=order.id, product_id=line["product_id"], name=line["name"], unit_price=line["unit_price_minor"] / 100, quantity=line["quantity"]))
+        db.add(models.OrderItem(
+            order_id=order.id, product_id=line["product_id"], company_id=sellers.get(line["product_id"]),
+            name=line["name"], unit_price=line["unit_price_minor"] / 100, quantity=line["quantity"],
+        ))
     db.commit()
     db.refresh(order)
     return order

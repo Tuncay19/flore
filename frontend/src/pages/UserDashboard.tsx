@@ -143,7 +143,7 @@ export default function UserDashboard({
       .finally(() => { if (active) setOrdersLoading(false); });
 
     return () => { active = false; };
-  }, [token, t, ordersReload]);
+  }, [token, t, ordersReload, activeTab]);
 
   const tiers = loyalty?.tiers?.length ? loyalty.tiers : fallbackTiers;
   const currentLevel = loyalty?.level || tiers.find((level) => level.code === user?.loyalty_level?.toLowerCase()) || tiers[0];

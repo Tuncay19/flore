@@ -1,4 +1,4 @@
-
+import { usePanelOrders } from "./usePanelOrders";
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard,
@@ -66,6 +66,8 @@ const statusLabels: Record<string, string> = {
   delivering: "Yoldadır",
   delivered: "Çatdırılıb",
   completed: "Tamamlanıb",
+  cancelled: "Ləğv edilib",
+  refunded: "Məbləğ qaytarılıb",
 };
 
 const companyStatuses = [
@@ -94,8 +96,7 @@ export default function CompanyDashboard() {
   const { t } = useLang();
 
   const [products, setProducts] = useState<Product[]>([]);
-  const [orders, setOrders] = useState<CompanyOrder[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(false);
+  const { orders, setOrders, controls, empty } = usePanelOrders<CompanyOrder>("/companies/me/orders", activeTab === "orders");
   const [stats, setStats] = useState<Stats | null>(null);
   const [statsError, setStatsError] = useState(false);
   const [showForm, setShowForm] = useState(false);
@@ -112,6 +113,7 @@ export default function CompanyDashboard() {
   };
 
   // Şirkətin məhsulları bazadan yüklənir
+  // Satış statistikası "Ümumi baxış" açılanda yüklənir və 20 saniyədən bir yenilənir
   useEffect(() => {
     if (!token) return;
 
@@ -121,19 +123,6 @@ export default function CompanyDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 
-  useEffect(() => {
-    if (!token) return;
-    let active = true;
-    const loadOrders = () => api<CompanyOrder[]>("/companies/me/orders", { token })
-      .then((list) => { if (active) setOrders(list); })
-      .catch(() => undefined);
-    if (activeTab === "orders") setOrdersLoading(true);
-    loadOrders().finally(() => { if (active) setOrdersLoading(false); });
-    const timer = activeTab === "orders" ? window.setInterval(loadOrders, 20000) : undefined;
-    return () => { active = false; if (timer) window.clearInterval(timer); };
-  }, [activeTab, token]);
-
-  // Satış statistikası "Ümumi baxış" açılanda yüklənir və 20 saniyədən bir yenilənir
   useEffect(() => {
     if (!token || activeTab !== "overview") return;
     let active = true;
@@ -319,7 +308,7 @@ export default function CompanyDashboard() {
               <div className="admin-stat-card">
                 <ShoppingBag />
                 <span>Sifarişlərim</span>
-                <strong>{orders.length}</strong>
+                <strong>{stats?.orders_total ?? "—"}</strong>
               </div>
 
               <div className="admin-stat-card">
@@ -361,7 +350,7 @@ export default function CompanyDashboard() {
                   <tbody>
                     {stats.sales.map((sale, index) => (
                       <tr key={`${sale.order_id}-${index}`}>
-                        <td>{new Date(sale.created_at).toLocaleString("az-AZ", { dateStyle: "medium", timeStyle: "short" })}</td>
+                        <td>{new Date(sale.created_at).toLocaleString("az-AZ", { dateStyle: "short", timeStyle: "short" })}</td>
                         <td>№{sale.order_id}</td>
                         <td>{sale.name}</td>
                         <td>{sale.quantity}</td>
@@ -499,16 +488,17 @@ export default function CompanyDashboard() {
         {activeTab === "orders" && (
           <>
             <h1>Sifarişlərim</h1>
-            {ordersLoading ? <p className="dashboard-empty">Sifarişlər yüklənir…</p> : orders.length === 0 ? (
-              <section className="user-section"><ShoppingBag size={30} /><p>Məhsullarınıza aid sifariş hələ yoxdur.</p></section>
+            {controls}
+            {empty ? (
+              <section className="user-section"><ShoppingBag size={30} /><p>Mağazanızın məhsullarına hələ sifariş verilməyib. Burada yalnız mağazanıza aid sifarişlər görünür.</p></section>
             ) : orders.map((order) => (
               <article className="dashboard-order" key={order.id}>
-                <div className="dashboard-order-heading"><h2>Sifariş №{order.id}</h2><span className={`dashboard-status ${order.status}`}>{companyStatuses.find((item) => item.id === order.status)?.label ?? order.status}</span></div>
+                <div className="dashboard-order-heading"><h2>Sifariş №{order.id}</h2><span className={`dashboard-status ${order.status}`}>{statusLabels[order.status] ?? order.status}</span></div>
                 <ul>{order.items.map((item, index) => <li key={`${item.name}-${index}`}><span>{item.quantity}× {item.name}</span><b>{(item.unit_price * item.quantity).toFixed(2)} AZN</b></li>)}</ul>
-                <p className="dashboard-order-meta">{new Date(order.created_at).toLocaleString("az-AZ", { dateStyle: "medium", timeStyle: "short" })} · {order.customer_name} · {order.address}</p>
+                <p className="dashboard-order-meta">{new Date(order.created_at).toLocaleString("az-AZ", { dateStyle: "short", timeStyle: "short" })} · {order.customer_name} · {order.address}</p>
                 <p className="dashboard-order-meta">Alıcı: {order.receiver_name} · {order.payment_method === "card" ? "Kartla ödəniş" : "Nağd ödəniş"}</p>
                 <div className="dashboard-order-footer"><strong>Məhsullarınızın məbləği: {order.my_total.toFixed(2)} AZN</strong>
-                  {order.can_update_status ? <label>Sifarişin vəziyyəti<select value={order.status} onChange={(event) => changeOrderStatus(order.id, event.target.value)}>{!companyStatuses.some((item) => item.id === order.status) && <option value={order.status} disabled>{order.status === "request" ? "Sorğu qəbul edildi" : order.status === "new" ? "Qəbul edildi" : order.status}</option>}{companyStatuses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : <small>Bu sifarişdə başqa şirkətlərin məhsulları da var; vəziyyəti admin yeniləyir.</small>}
+                  {order.can_update_status ? <label>Sifarişin vəziyyəti<select value={order.status} onChange={(event) => changeOrderStatus(order.id, event.target.value)}>{!companyStatuses.some((item) => item.id === order.status) && <option value={order.status} disabled>{statusLabels[order.status] ?? order.status}</option>}{companyStatuses.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label> : <small>Bu sifarişin vəziyyətini admin yeniləyir.</small>}
                 </div>
               </article>
             ))}

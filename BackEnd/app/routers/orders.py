@@ -57,13 +57,15 @@ def create_order(
         discount_percent=percent,
         loyalty_level=level,
         total=total,
-        points_earned=0,
+        subtotal_minor=round(subtotal * 100), discount_minor=round(discount * 100),
+        total_minor=round(total * 100), points_earned=0,
     )
     for (pid, color), qty in lines.items():
         product = products[pid]
         order.items.append(
             models.OrderItem(
                 product_id=product.id,
+                company_id=product.company_id,
                 name=product.name,
                 unit_price=product.price,
                 quantity=qty,
